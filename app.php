@@ -85,11 +85,8 @@ function split_phone(string $p): array {
     return ['91', substr($p, -10)];
 }
 
-function fmt_phone(string $p): string {
-    [$cc, $n] = split_phone($p);
-    if ($cc === '1') return '+1 (' . substr($n, 0, 3) . ') ' . substr($n, 3, 3) . '-' . substr($n, 6);
-    return '+' . $cc . ' ' . substr($n, 0, 5) . ' ' . substr($n, 5);
-}
+// Shown as +919876543210 or +15032904330.
+function fmt_phone(string $p): string { return '+' . implode('', split_phone($p)); }
 
 // "2 days 4 hrs"
 function words(int $secs): string {
