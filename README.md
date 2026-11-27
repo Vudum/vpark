@@ -1,0 +1,49 @@
+# VPark
+
+Simple parking tracker. PHP + MySQL, runs on cPanel hosting.
+
+## Test on your Mac
+
+1. Install PHP: `brew install php`
+2. In the vpark folder: `cp config.sample.php config.php`
+3. In `config.php`, set `'db_driver' => 'sqlite'` and `'base_url' => 'http://localhost:8000'`
+4. Start: `php -S localhost:8000`
+5. Open `http://localhost:8000/setup.php`, make a hash, paste it into `config.php` as `owner_pass_hash`
+6. Open `http://localhost:8000` and log in as `owner`
+
+Test data is saved in `data/vpark-test.db`. Delete that file to start fresh.
+
+## Set up on Aquahost (cPanel)
+
+1. **Database:** cPanel > MySQL Databases. Create a database and a user, then add the user to the database with all privileges.
+2. **Table:** cPanel > phpMyAdmin. Select the database, choose Import, and upload `schema.sql`.
+3. **Upload:** put this folder in `public_html/vpark`.
+4. **Config:** copy `config.sample.php` to `config.php` and fill in the database name, user and password.
+5. **Password:** open `https://lvudum.com/vpark/setup.php`, make a hash, paste it into `config.php` as `owner_pass_hash`.
+6. **Delete `setup.php`** from the server.
+7. **Log in** at `https://lvudum.com/vpark/` (username `owner` unless you changed it).
+
+## How it works
+
+- **Check in:** enter name, mobile (+91), vehicle number and type. The app saves the time and makes a random ticket code.
+- **Send:** press "Send on WhatsApp". It opens WhatsApp with the ticket link ready to send. This is free.
+- **Customer:** opens the link and sees the live timer, park time and QR code.
+- **Check out:** scan the QR with your phone camera while logged in, or search the vehicle number, then press End.
+
+## Files
+
+| File | What it does |
+|---|---|
+| `index.php` | Owner dashboard: check in, list, search, end |
+| `t.php` | Ticket page for the customer (owner also sees End) |
+| `login.php`, `logout.php` | Owner login |
+| `app.php` | Database, helpers, WhatsApp message |
+| `assets/` | Styles and timer script |
+| `schema.sql` | Database table |
+
+## Later
+
+- **Paid SMS:** India needs DLT registration and a provider (MSG91, Fast2SMS, Twilio). Add the API call in `send_sms()` in `app.php`.
+- **Clean-up:** to delete data older than 6 months, run in phpMyAdmin:
+  `DELETE FROM parkings WHERE out_at IS NOT NULL AND out_at < UNIX_TIMESTAMP() - 180*86400;`
+- Never upload `config.php` to GitHub (it is in `.gitignore`).

@@ -1,0 +1,7 @@
+Options -Indexes
+<FilesMatch "\.(sql|md|db)$">
+  Require all denied
+</FilesMatch>
+<Files "config.sample.php">
+  Require all denied
+</Files>
