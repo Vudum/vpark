@@ -4,7 +4,7 @@ require __DIR__ . '/app.php';
 require_owner();
 
 $err = '';
-$form = ['name' => '', 'phone' => '', 'plate' => '', 'vtype' => '4-wheeler'];
+$form = ['name' => '', 'cc' => (string)array_key_first(COUNTRIES), 'phone' => '', 'plate' => '', 'vtype' => '4-wheeler'];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     check_csrf();
@@ -12,8 +12,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if ($action === 'checkin') {
         $form['name']  = trim($_POST['name'] ?? '');
+        $cc            = (string)($_POST['cc'] ?? '');
+        $form['cc']    = $cc;
         $phone         = preg_replace('/\D/', '', $_POST['phone'] ?? '');
-        if (strlen($phone) === 12 && substr($phone, 0, 2) === '91') $phone = substr($phone, 2);
+        if ($cc !== '' && strlen($phone) === strlen($cc) + 10 && strncmp($phone, $cc, strlen($cc)) === 0) $phone = substr($phone, strlen($cc));
         if (strlen($phone) === 11 && $phone[0] === '0') $phone = substr($phone, 1);
         $form['phone'] = $phone;
         $form['plate'] = strtoupper(preg_replace('/\s+/', ' ', trim($_POST['plate'] ?? '')));
@@ -21,8 +23,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if ($form['name'] === '' || mb_strlen($form['name']) > 100) {
             $err = 'Enter the customer name.';
-        } elseif (!preg_match('/^[6-9]\d{9}$/', $phone)) {
-            $err = 'Enter a 10-digit Indian mobile number, like 98765 43210.';
+        } elseif ($cc === '' || !array_key_exists($cc, COUNTRIES)) {
+            $err = 'Choose the country code.';
+        } elseif (!preg_match(COUNTRIES[$cc][1], $phone)) {
+            $err = 'Enter a 10-digit mobile number for ' . COUNTRIES[$cc][0] . '.';
         } elseif ($form['plate'] === '' || strlen($form['plate']) > 20) {
             $err = 'Enter the vehicle number, like TS 09 AB 1234.';
         } elseif (!in_array($form['vtype'], VTYPES, true)) {
@@ -30,7 +34,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } else {
             $id = bin2hex(random_bytes(12));
             db()->prepare('INSERT INTO parkings (id, name, phone, plate, vtype, in_at) VALUES (?, ?, ?, ?, ?, ?)')
-                ->execute([$id, $form['name'], $phone, $form['plate'], $form['vtype'], time()]);
+                ->execute([$id, $form['name'], $cc . $phone, $form['plate'], $form['vtype'], time()]);
             $p = find_parking($id);
             if ($p) send_sms($p);
             header('Location: index.php?new=' . $id);
@@ -123,7 +127,11 @@ page_head('Dashboard'); ?>
       <div class="field"><label for="name">Customer name</label>
         <input id="name" name="name" required maxlength="100" placeholder="e.g. Ravi Kumar" value="<?= h($form['name']) ?>"></div>
       <div class="field"><label for="phone">Mobile number</label>
-        <div class="prefix"><span>+91</span><input id="phone" name="phone" required inputmode="numeric" placeholder="98765 43210" value="<?= h($form['phone']) ?>"></div></div>
+        <div class="prefix"><select name="cc" aria-label="Country code">
+          <?php foreach (COUNTRIES as $code => [$label]): ?>
+            <option value="<?= h($code) ?>" <?= $form['cc'] === (string)$code ? 'selected' : '' ?>><?= h($label) ?></option>
+          <?php endforeach; ?>
+        </select><input id="phone" name="phone" required inputmode="numeric" placeholder="98765 43210" value="<?= h($form['phone']) ?>"></div></div>
       <div class="field"><label for="plate">Vehicle number</label>
         <input id="plate" name="plate" required maxlength="20" placeholder="e.g. TS 09 AB 1234" class="upper" value="<?= h($form['plate']) ?>"></div>
       <div class="field"><span class="label">Vehicle type</span>

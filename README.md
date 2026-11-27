@@ -25,7 +25,7 @@ Test data is saved in `data/vpark-test.db`. Delete that file to start fresh.
 
 ## How it works
 
-- **Check in:** enter name, mobile (+91), vehicle number and type. The app saves the time and makes a random ticket code.
+- **Check in:** enter name, mobile (choose +91 India or +1 USA/Canada), vehicle number and type. The app saves the time and makes a random ticket code.
 - **Send:** press "Send on WhatsApp". It opens WhatsApp with the ticket link ready to send. This is free.
 - **Customer:** opens the link and sees the live timer, park time and QR code.
 - **Check out:** scan the QR with your phone camera while logged in, or search the vehicle number, then press End.
@@ -47,3 +47,5 @@ Test data is saved in `data/vpark-test.db`. Delete that file to start fresh.
 - **Clean-up:** to delete data older than 6 months, run in phpMyAdmin:
   `DELETE FROM parkings WHERE out_at IS NOT NULL AND out_at < UNIX_TIMESTAMP() - 180*86400;`
 - Never upload `config.php` to GitHub (it is in `.gitignore`).
+- **Upgrading from the +91-only version:** run this once in phpMyAdmin > SQL:
+  `ALTER TABLE parkings MODIFY phone VARCHAR(15) NOT NULL; UPDATE parkings SET phone = CONCAT('91', phone) WHERE CHAR_LENGTH(phone) = 10;`

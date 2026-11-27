@@ -2,7 +2,7 @@
 CREATE TABLE IF NOT EXISTS parkings (
   id      CHAR(24)     NOT NULL PRIMARY KEY,      -- random ticket code, used in the QR link
   name    VARCHAR(100) NOT NULL,
-  phone   CHAR(10)     NOT NULL,                  -- Indian mobile, without +91
+  phone   VARCHAR(15)  NOT NULL,                  -- country code + mobile, digits only, e.g. 919876543210
   plate   VARCHAR(20)  NOT NULL,                  -- e.g. TS 09 AB 1234
   vtype   ENUM('2-wheeler','3-wheeler','4-wheeler') NOT NULL,
   in_at   INT UNSIGNED NOT NULL,                  -- check-in time (Unix seconds)

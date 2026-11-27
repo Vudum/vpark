@@ -5,6 +5,12 @@ date_default_timezone_set($config['timezone']);
 
 const VTYPES = ['2-wheeler', '3-wheeler', '4-wheeler'];
 
+// Country code => [label, rule for the 10-digit local number]. First one is the default.
+const COUNTRIES = [
+    '91' => ['India +91',      '/^[6-9]\d{9}$/'],
+    '1'  => ['USA/Canada +1',  '/^[2-9]\d{9}$/'],
+];
+
 session_set_cookie_params([
     'httponly' => true,
     'samesite' => 'Lax',
@@ -69,7 +75,21 @@ function ticket_url(string $id): string {
 
 function fmt_time(int $ts): string { return date('d M Y, h:i A', $ts); }
 
-function fmt_phone(string $p): string { return '+91 ' . substr($p, 0, 5) . ' ' . substr($p, 5); }
+// Phones are saved as country code + number, e.g. 919876543210 or 15551234567.
+// Older rows with only 10 digits are Indian numbers.
+function split_phone(string $p): array {
+    foreach (COUNTRIES as $cc => $_) {
+        $cc = (string)$cc;
+        if (strlen($p) === strlen($cc) + 10 && strncmp($p, $cc, strlen($cc)) === 0) return [$cc, substr($p, strlen($cc))];
+    }
+    return ['91', substr($p, -10)];
+}
+
+function fmt_phone(string $p): string {
+    [$cc, $n] = split_phone($p);
+    if ($cc === '1') return '+1 (' . substr($n, 0, 3) . ') ' . substr($n, 3, 3) . '-' . substr($n, 6);
+    return '+' . $cc . ' ' . substr($n, 0, 5) . ' ' . substr($n, 5);
+}
 
 // "2 days 4 hrs"
 function words(int $secs): string {
@@ -89,7 +109,7 @@ function whatsapp_link(array $p): string {
     $msg = "Hi {$first}, your vehicle {$p['plate']} is checked in at {$config['lot_name']} on "
          . fmt_time((int)$p['in_at']) . ".\n\nTrack your parking time and show this QR code at pickup:\n"
          . ticket_url($p['id']);
-    return 'https://wa.me/91' . $p['phone'] . '?text=' . rawurlencode($msg);
+    return 'https://wa.me/' . implode('', split_phone($p['phone'])) . '?text=' . rawurlencode($msg);
 }
 
 // Paid SMS is optional. In India it needs DLT registration and an SMS provider
