@@ -5,6 +5,17 @@ date_default_timezone_set($config['timezone']);
 
 const VTYPES = ['2-wheeler', '3-wheeler', '4-wheeler'];
 
+// Plan: NULL means "not set yet" (all vehicles added before monthly plans existed).
+const PLANS = ['daily' => 'Daily', 'monthly' => 'Monthly'];
+
+// Monthly payment status, in the order it normally moves.
+const PAY_STATUS = [
+    'upcoming'      => 'Upcoming',
+    'due_sent'      => 'Due notice sent',
+    'reminder_sent' => 'Reminder sent',
+    'paid'          => 'Paid',
+];
+
 // Country code => [label, rule for the 10-digit local number]. First one is the default.
 const COUNTRIES = [
     '91' => ['India +91',      '/^[6-9]\d{9}$/'],
@@ -27,7 +38,12 @@ function db(): PDO {
         $pdo = new PDO('sqlite:' . __DIR__ . '/data/vpark-test.db', null, null,
             [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
         $pdo->exec('CREATE TABLE IF NOT EXISTS parkings (id TEXT PRIMARY KEY, name TEXT NOT NULL, phone TEXT NOT NULL,
-            plate TEXT NOT NULL, vtype TEXT NOT NULL, in_at INTEGER NOT NULL, out_at INTEGER NULL)');
+            plate TEXT NOT NULL, vtype TEXT NOT NULL, in_at INTEGER NOT NULL, out_at INTEGER NULL,
+            plan TEXT NULL, due_at INTEGER NULL, pay_status TEXT NULL)');
+        // Older local test databases: add the monthly columns if they are missing.
+        foreach (['plan TEXT NULL', 'due_at INTEGER NULL', 'pay_status TEXT NULL'] as $col) {
+            try { $pdo->exec('ALTER TABLE parkings ADD COLUMN ' . $col); } catch (PDOException $e) { /* already there */ }
+        }
     }
     if ($pdo === null) {
         $pdo = new PDO(
@@ -99,14 +115,77 @@ function words(int $secs): string {
     return $d . ' day' . ($d == 1 ? '' : 's') . ' ' . $hr . ' hr' . ($hr == 1 ? '' : 's');
 }
 
-// Free WhatsApp click-to-chat link with the ticket message filled in.
+// Free WhatsApp click-to-chat link with a message filled in.
+function wa_url(string $phone, string $msg): string {
+    return 'https://wa.me/' . implode('', split_phone($phone)) . '?text=' . rawurlencode($msg);
+}
+
+function first_name(array $p): string { return explode(' ', trim($p['name']))[0]; }
+
+// Check-in message with the ticket link.
 function whatsapp_link(array $p): string {
     global $config;
-    $first = explode(' ', trim($p['name']))[0];
-    $msg = "Hi {$first}, your vehicle {$p['plate']} is checked in at {$config['lot_name']} on "
+    $msg = "Hi " . first_name($p) . ", your vehicle {$p['plate']} is checked in at {$config['lot_name']} on "
          . fmt_time((int)$p['in_at']) . ".\n\nTrack your parking time and show this QR code at pickup:\n"
          . ticket_url($p['id']);
-    return 'https://wa.me/' . implode('', split_phone($p['phone'])) . '?text=' . rawurlencode($msg);
+    return wa_url($p['phone'], $msg);
+}
+
+// ---- Monthly plans ----
+
+function fmt_date(int $ts): string { return date('d M Y', $ts); }
+
+function today_ts(): int { return (new DateTime('today'))->getTimestamp(); }
+
+// "2027-01-05" -> timestamp at local midnight, or null if not a real date.
+function date_to_ts(string $s): ?int {
+    $d = DateTime::createFromFormat('!Y-m-d', $s);
+    return ($d && $d->format('Y-m-d') === $s) ? $d->getTimestamp() : null;
+}
+
+// Same day next month; Jan 31 -> Feb 28 (last day when the month is shorter).
+function add_month(int $ts): int {
+    $d = (new DateTime())->setTimestamp($ts);
+    $day = (int)$d->format('j');
+    $d->modify('first day of next month');
+    $d->setDate((int)$d->format('Y'), (int)$d->format('n'), min($day, (int)$d->format('t')));
+    $d->setTime(0, 0);
+    return $d->getTimestamp();
+}
+
+// "in 5 days", "today", "3 days overdue"
+function due_text(int $due): array {
+    $days = (int)round(($due - today_ts()) / 86400);
+    if ($days > 1)   return ["in {$days} days", 'ok'];
+    if ($days === 1) return ['tomorrow', 'soon'];
+    if ($days === 0) return ['today', 'soon'];
+    $n = -$days;
+    return [$n . ' day' . ($n == 1 ? '' : 's') . ' overdue', 'late'];
+}
+
+// Message text for 'due', 'reminder' or 'paid'.
+function monthly_message(array $p, string $kind): string {
+    global $config;
+    $hi   = "Hi " . first_name($p) . ", ";
+    $date = fmt_date((int)$p['due_at']);
+    if ($kind === 'due') {
+        return $hi . "this is a note that your monthly parking payment for {$p['plate']} at {$config['lot_name']} is due on {$date}.\n\nThank you.";
+    }
+    if ($kind === 'reminder') {
+        $verb = (int)$p['due_at'] < today_ts() ? 'was due on' : 'is due on';
+        return $hi . "a reminder that your monthly parking payment for {$p['plate']} at {$config['lot_name']} {$verb} {$date}. Please pay at your earliest convenience.\n\nThank you.";
+    }
+    return $hi . "we have received your monthly parking payment for {$p['plate']}. Thank you!\n\nYour next due date is {$date}.";
+}
+
+// Stops with a clear message if the database has not been updated for monthly plans yet.
+function require_monthly_columns(): void {
+    try {
+        db()->query('SELECT plan, due_at, pay_status FROM parkings LIMIT 1');
+    } catch (PDOException $e) {
+        http_response_code(500);
+        exit('The database needs a small update for monthly plans. In cPanel > phpMyAdmin, import migrations/001-monthly.sql, then reload this page.');
+    }
 }
 
 // Paid SMS is optional. In India it needs DLT registration and an SMS provider

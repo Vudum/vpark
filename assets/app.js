@@ -23,6 +23,17 @@
     catch (e) { el.textContent = "QR unavailable"; }
   });
 
+  // Show the due date field only when Monthly is chosen.
+  const plan = document.getElementById("plan"), dueField = document.getElementById("due-field");
+  if (plan && dueField) {
+    const sync = () => { dueField.hidden = plan.value !== "monthly"; };
+    plan.addEventListener("change", sync);
+    sync();
+  }
+
+  // Plan dropdowns on each vehicle save as soon as you pick.
+  document.querySelectorAll("select[data-autosubmit]").forEach(s => s.addEventListener("change", () => s.form.submit()));
+
   document.querySelectorAll("[data-copy]").forEach(btn => {
     btn.addEventListener("click", async () => {
       try { await navigator.clipboard.writeText(btn.dataset.copy); btn.textContent = "Copied"; }

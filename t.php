@@ -12,6 +12,7 @@ if (!$p) {
 }
 
 $out = $p['out_at'] !== null;
+$monthly = ($p['plan'] ?? null) === 'monthly';
 page_head($p['plate']); ?>
 <main class="wrap narrow">
   <?php if (is_owner()): ?><a class="back" href="index.php">← Dashboard</a><?php endif; ?>
@@ -30,12 +31,18 @@ page_head($p['plate']); ?>
         <span>Vehicle</span><b><span class="plate"><?= h($p['plate']) ?></span></b>
         <span>Parked at</span><b><?= h(fmt_time((int)$p['in_at'])) ?></b>
         <?php if ($out): ?><span>Picked up</span><b><?= h(fmt_time((int)$p['out_at'])) ?></b><?php endif; ?>
+        <?php if ($monthly): ?>
+          <span>Plan</span><b>Monthly</b>
+          <?php if (!$out && !empty($p['due_at'])): ?><span>Next payment due</span><b><?= h(fmt_date((int)$p['due_at'])) ?></b><?php endif; ?>
+        <?php endif; ?>
       </div>
     </div>
     <div class="code"><?= h($p['name']) ?> · <?= h($p['vtype']) ?></div>
   </div>
 
-  <?php if ($out): ?>
+  <?php if ($monthly && !$out): ?>
+    <p class="note">Monthly parking. Show this QR code when you collect your vehicle.</p>
+  <?php elseif ($out): ?>
     <p class="note">Total time: <b><?= h(words($p['out_at'] - $p['in_at'])) ?></b>. Please pay at the counter.</p>
   <?php else: ?>
     <p class="note">Show this QR code when you pick up your vehicle.</p>

@@ -23,11 +23,22 @@ Test data is saved in `data/vpark-test.db`. Delete that file to start fresh.
 6. **Delete `setup.php`** from the server.
 7. **Log in** at `https://lvudum.com/vpark/` (username `owner` unless you changed it).
 
+## Update an existing server for Daily / Monthly plans
+
+1. **Back up:** phpMyAdmin > select the database > Export > Go.
+2. **Database:** phpMyAdmin > Import > choose `migrations/001-monthly.sql`. It only adds empty columns; existing vehicles stay as they are.
+3. **Code:** push to Git, then deploy in cPanel (keep the server's `config.php`).
+4. **Check:** open the dashboard. Old vehicles are under **Not set**; pick Daily or Monthly for each.
+
+If you deploy the code before step 2, the dashboard shows a message asking you to import that file.
+
 ## How it works
 
 - **Check in:** enter name, mobile (choose +91 India or +1 USA/Canada), vehicle number and type. The app saves the time and makes a random ticket code.
 - **Send:** press "Send on WhatsApp". It opens WhatsApp with the ticket link ready to send. This is free.
 - **Customer:** opens the link and sees the live timer, park time and QR code.
+- **Plan:** choose Daily, Monthly, or leave it for later. Each vehicle shows on the Daily, Monthly or Not set tab, and you can change the plan anytime from the vehicle's row.
+- **Monthly payments:** each monthly vehicle has a due date and a status: Upcoming → Due notice sent → Reminder sent → Paid. "Mark paid" moves the due date one month forward. After each step a WhatsApp message is ready to send, or you can skip it.
 - **Check out:** scan the QR with your phone camera while logged in, or search the vehicle number, then press End.
 
 ## Files
@@ -39,7 +50,8 @@ Test data is saved in `data/vpark-test.db`. Delete that file to start fresh.
 | `login.php`, `logout.php` | Owner login |
 | `app.php` | Database, helpers, WhatsApp message |
 | `assets/` | Styles and timer script |
-| `schema.sql` | Database table |
+| `schema.sql` | Database table (new installs) |
+| `migrations/001-monthly.sql` | One-time update for an existing database |
 
 ## Later
 
