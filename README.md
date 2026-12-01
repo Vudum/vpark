@@ -15,22 +15,39 @@ Test data is saved in `data/vpark-test.db`. Delete that file to start fresh.
 
 ## Set up on Aquahost (cPanel)
 
-1. **Database:** cPanel > MySQL Databases. Create a database and a user, then add the user to the database with all privileges.
-2. **Table:** cPanel > phpMyAdmin. Select the database, choose Import, and upload `schema.sql`.
-3. **Upload:** put this folder in `public_html/vpark`.
-4. **Config:** copy `config.sample.php` to `config.php` and fill in the database name, user and password.
-5. **Password:** open `https://lvudum.com/vpark/setup.php`, make a hash, paste it into `config.php` as `owner_pass_hash`.
-6. **Delete `setup.php`** from the server.
-7. **Log in** at `https://lvudum.com/vpark/` (username `owner` unless you changed it).
+0. **PHP version:** cPanel > MultiPHP Manager. The domain should use PHP 8.1 or newer.
+1. **Database:** cPanel > Database Wizard (older cPanel: MySQL Databases). Create a database and a user, then give the user ALL PRIVILEGES on the database.
+2. **Table:** cPanel > phpMyAdmin. Select the database, choose Import, and upload `schema.sql` (or paste its contents into the SQL tab).
+3. **Upload:** cPanel > Git Version Control > Create. Clone URL `https://github.com/Vudum/vpark.git`, Repository Path `public_html/vpark`.
+4. **Fix file permissions** (cPanel > Terminal). The Git clone makes files private, and the site shows 404 for every page until you run:
+   ```
+   cd ~/public_html/vpark && find . -path ./.git -prune -o -type d -exec chmod 755 {} \; -o -type f -exec chmod 644 {} \;
+   ```
+5. **Config:** copy `config.sample.php` to `config.php` and fill in the database name, user and password. If the password contains `'`, write it as `\'`.
+6. **Password:** open `https://lvudum.com/vpark/setup.php`, make a hash, paste it into `config.php` as `owner_pass_hash`.
+7. **Delete `setup.php`** from the server.
+8. **Log in** at `https://lvudum.com/vpark/` (username `owner` unless you changed it).
 
 ## Update an existing server for Daily / Monthly plans
 
 1. **Back up:** phpMyAdmin > select the database > Export > Go.
 2. **Database:** phpMyAdmin > Import > choose `migrations/001-monthly.sql`. It only adds empty columns; existing vehicles stay as they are.
-3. **Code:** push to Git, then deploy in cPanel (keep the server's `config.php`).
+3. **Code:** see "Update the live site" below.
 4. **Check:** open the dashboard. Old vehicles are under **Not set**; pick Daily or Monthly for each.
 
 If you deploy the code before step 2, the dashboard shows a message asking you to import that file.
+
+## Update the live site after a change
+
+1. On your Mac: commit and push to GitHub.
+2. cPanel > Terminal:
+   ```
+   cd ~/public_html/vpark && git pull && find . -path ./.git -prune -o -type d -exec chmod 755 {} \; -o -type f -exec chmod 644 {} \; && php -l app.php && php -l index.php
+   ```
+   This gets the new code, fixes permissions again (or pages show 404), and should print "No syntax errors detected" twice.
+3. If the change came with a file in `migrations/`, import it once in phpMyAdmin.
+
+The server's `config.php` is not in Git, so `git pull` never touches it.
 
 ## How it works
 
