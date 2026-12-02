@@ -16,6 +16,10 @@ const PAY_STATUS = [
     'paid'          => 'Paid',
 ];
 
+// Shown instead of Upcoming / Paid when the due date is close or has passed. Worked out on each page load, never saved.
+const DUE_SOON_DAYS = 3;
+const PAY_SHOWN = PAY_STATUS + ['due_soon' => 'Due soon', 'overdue' => 'Overdue'];
+
 // Country code => [label, rule for the 10-digit local number]. First one is the default.
 const COUNTRIES = [
     '91' => ['India +91',      '/^[6-9]\d{9}$/'],
@@ -161,6 +165,17 @@ function due_text(int $due): array {
     if ($days === 0) return ['today', 'soon'];
     $n = -$days;
     return [$n . ' day' . ($n == 1 ? '' : 's') . ' overdue', 'late'];
+}
+
+// Status badge for a monthly vehicle: a saved Paid / Upcoming turns into Due soon or Overdue as the date comes.
+function pay_shown(array $p): string {
+    $ps = isset(PAY_STATUS[(string)$p['pay_status']]) ? $p['pay_status'] : 'upcoming';
+    if (($ps === 'paid' || $ps === 'upcoming') && !empty($p['due_at'])) {
+        $days = (int)round(((int)$p['due_at'] - today_ts()) / 86400);
+        if ($days < 0) return 'overdue';
+        if ($days <= DUE_SOON_DAYS) return 'due_soon';
+    }
+    return $ps;
 }
 
 // Message text for 'due', 'reminder' or 'paid'.

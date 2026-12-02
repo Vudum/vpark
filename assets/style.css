@@ -137,7 +137,10 @@ select.mini,input.mini{padding:6px 8px;font-size:12.5px;width:auto;border-radius
 @media (max-width:640px){.row .due{grid-column:1/-1;text-align:left}}
 .pill.pay-upcoming{color:var(--muted)}
 .pill.pay-due_sent{color:var(--accent)}
-.pill.pay-reminder_sent{color:var(--warn)}
+.pill.pay-reminder_sent{color:#b48cff}
+@media (prefers-color-scheme: light){.pill.pay-reminder_sent{color:#6f42c1}}
+.pill.pay-due_soon{color:var(--warn)}
+.pill.pay-overdue{color:var(--bad)}
 .pill.pay-paid{color:var(--live)}
 .more{position:relative}
 .more summary{cursor:pointer;font-size:13px;color:var(--muted);padding:6px 8px;border:1px solid var(--line);border-radius:8px;list-style:none}

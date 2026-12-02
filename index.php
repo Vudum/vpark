@@ -308,7 +308,7 @@ page_head('Dashboard'); ?>
 
       <?php foreach ($rows as $r): $out = $r['out_at'] !== null; ?>
         <?php if ($tab === 'monthly'):
-            $ps = $r['pay_status'] && isset(PAY_STATUS[$r['pay_status']]) ? $r['pay_status'] : 'upcoming';
+            $ps = pay_shown($r);
             [$dueWords, $dueCls] = $r['due_at'] ? due_text((int)$r['due_at']) : ['', 'ok']; ?>
         <div class="row monthly">
           <span class="plate"><?= h($r['plate']) ?></span>
@@ -325,8 +325,8 @@ page_head('Dashboard'); ?>
             <?php if ($out): ?>
               <span class="pill out">Ended</span>
             <?php else: ?>
-              <span class="pill pay-<?= $ps ?>"><span><?= h(PAY_STATUS[$ps]) ?></span></span>
-              <?php if ($ps === 'upcoming' || $ps === 'paid'): ?>
+              <span class="pill pay-<?= $ps ?>"><span><?= h(PAY_SHOWN[$ps]) ?></span></span>
+              <?php if (in_array($ps, ['upcoming', 'paid', 'due_soon'], true)): ?>
                 <?= action_form($r, 'notify', 'Send due notice', 'ghost', ['kind' => 'due']) ?>
               <?php else: ?>
                 <?= action_form($r, 'notify', 'Send reminder', 'ghost', ['kind' => 'reminder']) ?>
