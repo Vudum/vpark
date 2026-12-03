@@ -56,6 +56,8 @@ The server's `config.php` is not in Git, so `git pull` never touches it.
 - **Customer:** opens the link and sees the live timer, park time and QR code.
 - **Plan:** choose Daily, Monthly, or leave it for later. Each vehicle shows on the Daily, Monthly or Not set tab, and you can change the plan anytime from the vehicle's row.
 - **Monthly payments:** each monthly vehicle has a due date and a status: Upcoming → Due notice sent → Reminder sent → Paid. "Mark paid" moves the due date one month forward. After each step a WhatsApp message is ready to send, or you can skip it.
+- **Delete:** checked-out and ended vehicles have a Delete button. It takes the vehicle off every list (and its ticket link stops working); the record is kept (marked `pay_status = 'deleted'`) until the 60-day clean-up, for future reports.
+- **Clean-up:** every vehicle is removed for good 60 days after it checked out or ended, deleted or not. Parked vehicles and active monthly plans are never removed. Change the number in `KEEP_ENDED_DAYS` in `app.php`.
 - **Check out:** scan the QR with your phone camera while logged in, or search the vehicle number, then press End.
 
 ## Files
@@ -68,13 +70,11 @@ The server's `config.php` is not in Git, so `git pull` never touches it.
 | `app.php` | Database, helpers, WhatsApp message |
 | `assets/` | Styles and timer script |
 | `schema.sql` | Database table (new installs) |
-| `migrations/001-monthly.sql` | One-time update for an existing database |
+| `migrations/001-monthly.sql` | One-time update: monthly plans |
 
 ## Later
 
 - **Paid SMS:** India needs DLT registration and a provider (MSG91, Fast2SMS, Twilio). Add the API call in `send_sms()` in `app.php`.
-- **Clean-up:** to delete data older than 6 months, run in phpMyAdmin:
-  `DELETE FROM parkings WHERE out_at IS NOT NULL AND out_at < UNIX_TIMESTAMP() - 180*86400;`
 - Never upload `config.php` to GitHub (it is in `.gitignore`).
 - **Upgrading from the +91-only version:** run this once in phpMyAdmin > SQL:
   `ALTER TABLE parkings MODIFY phone VARCHAR(15) NOT NULL; UPDATE parkings SET phone = CONCAT('91', phone) WHERE CHAR_LENGTH(phone) = 10;`

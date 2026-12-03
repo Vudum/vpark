@@ -33,6 +33,36 @@
 
   // Plan dropdowns on each vehicle save as soon as you pick.
   document.querySelectorAll("select[data-autosubmit]").forEach(s => s.addEventListener("change", () => s.form.submit()));
+  // (form.submit() skips the submit event, so moving a vehicle to another tab starts at the top of that tab.)
+
+  // After a check-in or a monthly action, the "send on WhatsApp" step opens as a pop-up over the page.
+  const pop = document.querySelector("dialog[data-pop]");
+  if (pop && typeof pop.showModal === "function") {
+    pop.showModal();
+    pop.addEventListener("click", e => { if (e.target === pop) pop.close(); });   // tap outside to close
+    pop.querySelectorAll("[data-close]").forEach(a => a.addEventListener("click", () => setTimeout(() => pop.close(), 300)));
+  } else if (pop) {
+    pop.setAttribute("open", "");                                                 // very old browsers: show it in the page
+  }
+
+  // Remove one-time bits (new=, msg=, ended=, ...) from the address, so reloading does not show them again.
+  const url = new URL(location.href);
+  ["new", "msg", "id", "ended", "moved", "deleted"].forEach(k => url.searchParams.delete(k));
+  if (url.href !== location.href) history.replaceState(null, "", url);
+
+  // Short confirmations fade away by themselves.
+  document.querySelectorAll(".toast").forEach(t => setTimeout(() => t.classList.add("gone"), 5000));
+
+  // Stay at the same place in the list after pressing a button (the page reloads after each action).
+  const KEY = "vpark-scroll";
+  const tab = url.searchParams.get("tab") || "daily";
+  const remember = () => sessionStorage.setItem(KEY, JSON.stringify({ y: scrollY, tab }));
+  document.addEventListener("submit", e => { if (!e.target.closest(".add, dialog, .search")) remember(); });
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(KEY) || "null");
+    sessionStorage.removeItem(KEY);
+    if (saved && saved.tab === tab) scrollTo(0, saved.y);
+  } catch (e) {}
 
   document.querySelectorAll("[data-copy]").forEach(btn => {
     btn.addEventListener("click", async () => {

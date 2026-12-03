@@ -4,6 +4,8 @@ require __DIR__ . '/app.php';
 require_owner();
 require_monthly_columns();
 
+purge_old();
+
 $err = '';
 $form = ['name' => '', 'cc' => (string)array_key_first(COUNTRIES), 'phone' => '', 'plate' => '', 'vtype' => '4-wheeler',
          'plan' => '', 'due' => date('Y-m-d', add_month(today_ts()))];
@@ -70,6 +72,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             exit;
         }
 
+        if ($action === 'delete') {
+            // Delete hides it from every list now; purge_old() removes it for good KEEP_ENDED_DAYS after it left.
+            if ($p['out_at'] !== null) db()->prepare('UPDATE parkings SET pay_status = ? WHERE id = ? AND out_at IS NOT NULL')->execute([DELETED, $id]);
+            header('Location: index.php?' . http_build_query(['tab' => tab_of($p), 'f' => $_POST['f'] ?? 'out', 'deleted' => $p['plate']]));
+            exit;
+        }
+
         if ($action === 'plan') {
             $plan = $_POST['plan'] ?? '';
             if ($plan !== '' && !isset(PLANS[$plan])) $plan = '';
@@ -119,7 +128,7 @@ if (!in_array($tab, ['daily', 'monthly', 'unset'], true)) $tab = 'daily';
 $f = $_GET['f'] ?? 'in';
 if (!in_array($f, ['in', 'out', 'all'], true)) $f = 'in';
 
-$where = [];
+$where = [NOT_DELETED];
 $args  = [];
 if ($tab === 'unset') { $where[] = "(plan IS NULL OR plan = '')"; }
 else                  { $where[] = 'plan = ?'; $args[] = $tab; }
@@ -140,15 +149,16 @@ $rows = $st->fetchAll();
 
 // Counts of vehicles parked now, per tab.
 $counts = ['daily' => 0, 'monthly' => 0, 'unset' => 0];
-foreach (db()->query('SELECT plan, COUNT(*) AS n FROM parkings WHERE out_at IS NULL GROUP BY plan') as $c) {
+foreach (db()->query('SELECT plan, COUNT(*) AS n FROM parkings WHERE out_at IS NULL AND ' . NOT_DELETED . ' GROUP BY plan') as $c) {
     $counts[isset(PLANS[(string)$c['plan']]) ? $c['plan'] : 'unset'] += (int)$c['n'];
 }
-$anyUnset  = (int)db()->query("SELECT COUNT(*) FROM parkings WHERE plan IS NULL OR plan = ''")->fetchColumn();
+$anyUnset  = (int)db()->query("SELECT COUNT(*) FROM parkings WHERE " . NOT_DELETED . " AND (plan IS NULL OR plan = '')")->fetchColumn();
 $parkedNow = array_sum($counts);
 
 $new   = isset($_GET['new'])   ? find_parking($_GET['new'])   : null;
 $ended = isset($_GET['ended']) ? find_parking($_GET['ended']) : null;
 $moved = isset($_GET['moved']) ? find_parking($_GET['moved']) : null;
+$deleted = isset($_GET['deleted']) ? (string)$_GET['deleted'] : '';
 $msgP  = isset($_GET['msg'])   ? find_parking($_GET['id'] ?? '') : null;
 $msgKind = in_array($_GET['msg'] ?? '', ['due', 'reminder', 'paid'], true) ? $_GET['msg'] : null;
 
@@ -176,6 +186,10 @@ function plan_form(array $r): string {
          . '<select name="plan" class="mini" data-autosubmit aria-label="Plan for ' . h($r['plate']) . '">' . $o . '</select>'
          . '<noscript><button class="btn sm ghost">Save</button></noscript></form>';
 }
+function delete_form(array $r): string {
+    global $f;
+    return action_form($r, 'delete', 'Delete', 'del', ['f' => $f], 'Delete ' . $r['plate'] . ' from the list? Its record is kept until it is removed for good ' . KEEP_ENDED_DAYS . ' days after it left.');
+}
 function action_form(array $r, string $action, string $label, string $cls = 'ghost', array $extra = [], string $confirm = ''): string {
     $x = '';
     foreach ($extra as $k => $v) $x .= '<input type="hidden" name="' . h($k) . '" value="' . h($v) . '">';
@@ -196,43 +210,53 @@ page_head('Dashboard'); ?>
   </header>
 
   <?php if ($new): ?>
-  <section class="panel sent">
+  <dialog class="pop" data-pop aria-labelledby="pop-title">
+  <form method="dialog" class="pop-x"><button class="btn sm ghost" aria-label="Close">✕</button></form>
+  <section class="sent">
     <div class="sent-grid">
       <div class="qr" data-qr="<?= h(ticket_url($new['id'])) ?>"></div>
       <div class="sent-info">
         <div class="eyebrow">Checked in<?= $new['plan'] ? ' · ' . h(PLANS[$new['plan']]) : '' ?></div>
-        <h2><span class="plate"><?= h($new['plate']) ?></span> <?= h($new['name']) ?></h2>
+        <h2 id="pop-title"><span class="plate"><?= h($new['plate']) ?></span> <?= h($new['name']) ?></h2>
         <p class="muted">Send the ticket link to <?= h(fmt_phone($new['phone'])) ?></p>
         <div class="row-actions">
-          <a class="btn" href="<?= h(whatsapp_link($new)) ?>" target="_blank" rel="noopener">Send on WhatsApp</a>
+          <a class="btn" href="<?= h(whatsapp_link($new)) ?>" target="_blank" rel="noopener" data-close>Send on WhatsApp</a>
           <button class="btn ghost" type="button" data-copy="<?= h(ticket_url($new['id'])) ?>">Copy link</button>
           <a class="btn ghost" href="t.php?id=<?= h($new['id']) ?>">Open ticket</a>
+          <form method="dialog"><button class="btn ghost">Close</button></form>
         </div>
       </div>
     </div>
   </section>
+  </dialog>
   <?php endif; ?>
 
   <?php if ($msgP && $msgKind && $msgP['plan'] === 'monthly'):
       $titles = ['due' => 'Status: Due notice sent', 'reminder' => 'Status: Reminder sent', 'paid' => 'Payment saved · next due ' . fmt_date((int)$msgP['due_at'])];
       $text = monthly_message($msgP, $msgKind); ?>
-  <section class="panel sent">
+  <dialog class="pop" data-pop aria-labelledby="pop-title">
+  <form method="dialog" class="pop-x"><button class="btn sm ghost" aria-label="Close">✕</button></form>
+  <section class="sent">
     <div class="eyebrow"><span class="plate"><?= h($msgP['plate']) ?></span> <?= h($msgP['name']) ?></div>
-    <h2><?= h($titles[$msgKind]) ?></h2>
+    <h2 id="pop-title"><?= h($titles[$msgKind]) ?></h2>
     <p class="muted">Send this message to <?= h(fmt_phone($msgP['phone'])) ?>? The status is already updated, so you can skip it.</p>
     <div class="msg-preview"><?= h($text) ?></div>
     <div class="row-actions">
-      <a class="btn" href="<?= h(wa_url($msgP['phone'], $text)) ?>" target="_blank" rel="noopener">Send on WhatsApp</a>
-      <a class="btn ghost" href="<?= h(url_with(['tab' => 'monthly'])) ?>">Don't send</a>
+      <a class="btn" href="<?= h(wa_url($msgP['phone'], $text)) ?>" target="_blank" rel="noopener" data-close>Send on WhatsApp</a>
+      <form method="dialog"><button class="btn ghost">Don't send</button></form>
     </div>
   </section>
+  </dialog>
   <?php endif; ?>
 
   <?php if ($ended && $ended['out_at']): ?>
-  <div class="alert ok"><b><?= h($ended['plate']) ?></b> checked out · total time <b><?= h(words($ended['out_at'] - $ended['in_at'])) ?></b></div>
+  <div class="toast" role="status"><b><?= h($ended['plate']) ?></b> checked out · total time <b><?= h(words($ended['out_at'] - $ended['in_at'])) ?></b></div>
   <?php endif; ?>
   <?php if ($moved): ?>
-  <div class="alert ok"><b><?= h($moved['plate']) ?></b> moved to <b><?= $moved['plan'] ? h(PLANS[$moved['plan']]) : 'Not set' ?></b><?= $moved['plan'] === 'monthly' ? ' · due ' . h(fmt_date((int)$moved['due_at'])) . '. You can change the date below.' : '' ?></div>
+  <div class="toast" role="status"><b><?= h($moved['plate']) ?></b> moved to <b><?= $moved['plan'] ? h(PLANS[$moved['plan']]) : 'Not set' ?></b><?= $moved['plan'] === 'monthly' ? ' · due ' . h(fmt_date((int)$moved['due_at'])) . '. Change it under More.' : '' ?></div>
+  <?php endif; ?>
+  <?php if ($deleted !== ''): ?>
+  <div class="toast" role="status"><b><?= h($deleted) ?></b> deleted</div>
   <?php endif; ?>
 
   <section class="panel">
@@ -294,9 +318,12 @@ page_head('Dashboard'); ?>
     <form class="search" method="get">
       <input type="hidden" name="tab" value="<?= h($tab) ?>">
       <input type="hidden" name="f" value="<?= h($f) ?>">
-      <input name="q" value="<?= h($q) ?>" placeholder="Search vehicle number, name or mobile">
+      <input name="q" value="<?= h($q) ?>" placeholder="Search plate, name or mobile">
       <button class="btn ghost" type="submit">Search</button>
     </form>
+    <?php if ($f !== 'in'): ?>
+    <p class="hint"><?= $tab === 'monthly' ? 'Ended' : 'Checked-out' ?> vehicles are removed for good <?= KEEP_ENDED_DAYS ?> days after they leave. Delete takes one off this list now.</p>
+    <?php endif; ?>
     <?php if ($tab !== 'monthly'): ?>
     <p class="hint">To check out by QR: scan the customer's code with your phone camera while logged in, then press End on the ticket.</p>
     <?php endif; ?>
@@ -324,6 +351,7 @@ page_head('Dashboard'); ?>
           <div class="act">
             <?php if ($out): ?>
               <span class="pill out">Ended</span>
+              <?= delete_form($r) ?>
             <?php else: ?>
               <span class="pill pay-<?= $ps ?>"><span><?= h(PAY_SHOWN[$ps]) ?></span></span>
               <?php if (in_array($ps, ['upcoming', 'paid', 'due_soon'], true)): ?>
@@ -364,6 +392,7 @@ page_head('Dashboard'); ?>
             <?= plan_form($r) ?>
             <?php if ($out): ?>
               <span class="pill out">Checked out</span>
+              <?= delete_form($r) ?>
             <?php else: ?>
               <span class="pill in">Checked in</span>
               <?= action_form($r, 'end', 'End', 'end', [], 'End parking for ' . $r['plate'] . '?') ?>

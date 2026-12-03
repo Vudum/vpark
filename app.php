@@ -16,6 +16,15 @@ const PAY_STATUS = [
     'paid'          => 'Paid',
 ];
 
+// Checked-out / ended vehicles are deleted permanently this many days after they leave.
+// The Delete button only hides a vehicle until then (its data is kept for future reports).
+const KEEP_ENDED_DAYS = 60;
+
+// A hidden ("deleted") vehicle is marked in pay_status, so no database change is needed.
+// pay_status only matters while a monthly vehicle is active; deleted vehicles have already left.
+const DELETED = 'deleted';
+const NOT_DELETED = "(pay_status IS NULL OR pay_status <> 'deleted')";
+
 // Shown instead of Upcoming / Paid when the due date is close or has passed. Worked out on each page load, never saved.
 const DUE_SOON_DAYS = 3;
 const PAY_SHOWN = PAY_STATUS + ['due_soon' => 'Due soon', 'overdue' => 'Overdue'];
@@ -83,7 +92,8 @@ function valid_id($id): bool { return is_string($id) && preg_match('/^[a-f0-9]{2
 
 function find_parking($id): ?array {
     if (!valid_id($id)) return null;
-    $st = db()->prepare('SELECT * FROM parkings WHERE id = ?');
+    // Deleted (hidden) vehicles count as gone everywhere.
+    $st = db()->prepare('SELECT * FROM parkings WHERE id = ? AND ' . NOT_DELETED);
     $st->execute([$id]);
     return $st->fetch() ?: null;
 }
@@ -193,7 +203,7 @@ function monthly_message(array $p, string $kind): string {
     return $hi . "we have received your monthly parking payment for {$p['plate']}. Thank you!\n\nYour next due date is {$date}.";
 }
 
-// Stops with a clear message if the database has not been updated for monthly plans yet.
+// Stops with a clear message if the database is missing an update.
 function require_monthly_columns(): void {
     try {
         db()->query('SELECT plan, due_at, pay_status FROM parkings LIMIT 1');
@@ -201,6 +211,11 @@ function require_monthly_columns(): void {
         http_response_code(500);
         exit('The database needs a small update for monthly plans. In cPanel > phpMyAdmin, import migrations/001-monthly.sql, then reload this page.');
     }
+}
+
+// Permanently remove vehicles that left more than KEEP_ENDED_DAYS ago (deleted or not). Parked ones are never touched.
+function purge_old(): void {
+    db()->prepare('DELETE FROM parkings WHERE out_at IS NOT NULL AND out_at < ?')->execute([time() - KEEP_ENDED_DAYS * 86400]);
 }
 
 // Paid SMS is optional. In India it needs DLT registration and an SMS provider
