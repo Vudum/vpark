@@ -167,7 +167,7 @@ select.mini,input.mini{padding:6px 8px;font-size:12.5px;width:auto;border-radius
 dialog.pop{width:min(560px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;padding:20px;border:1px solid var(--accent);border-radius:16px;background:var(--panel);color:var(--fg);box-shadow:0 24px 60px -20px rgba(0,0,0,.6)}
 dialog.pop::backdrop{background:rgba(5,10,20,.55)}
 dialog.pop .sent{display:flex;flex-direction:column;gap:10px}
-dialog.pop h2{margin:0;padding-right:40px}
+dialog.pop h2,dialog.pop .eyebrow{margin:0;padding-right:40px}
 dialog.pop form{margin:0}
 .pop-x{position:absolute;top:12px;right:12px}
 .pop-x .btn{width:34px;height:34px;padding:0;border-radius:50%}

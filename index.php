@@ -67,7 +67,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if ($action === 'end') {
             db()->prepare('UPDATE parkings SET out_at = ? WHERE id = ? AND out_at IS NULL')->execute([time(), $id]);
-            $back = ($_POST['back'] ?? '') === 'ticket' ? 't.php?id=' . $id : 'index.php?tab=' . tab_of($p) . '&ended=' . $id;
+            $back = ($_POST['back'] ?? '') === 'ticket' ? 't.php?id=' . $id . '&ended=1' : 'index.php?tab=' . tab_of($p) . '&ended=' . $id;
             header('Location: ' . $back);
             exit;
         }
@@ -249,9 +249,7 @@ page_head('Dashboard'); ?>
   </dialog>
   <?php endif; ?>
 
-  <?php if ($ended && $ended['out_at']): ?>
-  <div class="toast" role="status"><b><?= h($ended['plate']) ?></b> checked out · total time <b><?= h(words($ended['out_at'] - $ended['in_at'])) ?></b></div>
-  <?php endif; ?>
+  <?php if ($ended && $ended['out_at']) checkout_popup($ended); ?>
   <?php if ($moved): ?>
   <div class="toast" role="status"><b><?= h($moved['plate']) ?></b> moved to <b><?= $moved['plan'] ? h(PLANS[$moved['plan']]) : 'Not set' ?></b><?= $moved['plan'] === 'monthly' ? ' · due ' . h(fmt_date((int)$moved['due_at'])) . '. Change it under More.' : '' ?></div>
   <?php endif; ?>

@@ -189,6 +189,34 @@ function pay_shown(array $p): string {
 }
 
 // Message text for 'due', 'reminder' or 'paid'.
+// Message to the customer when their parking ends.
+function checkout_message(array $p): string {
+    global $config;
+    $hi = "Hi " . first_name($p) . ", ";
+    if (($p['plan'] ?? null) === 'monthly') {
+        return $hi . "your monthly parking for {$p['plate']} at {$config['lot_name']} has ended on " . fmt_date((int)$p['out_at']) . ".\n\nThank you for parking with us!";
+    }
+    return $hi . "your vehicle {$p['plate']} was checked out at {$config['lot_name']} on " . fmt_time((int)$p['out_at'])
+         . ".\n\nTotal parking time: " . words((int)$p['out_at'] - (int)$p['in_at']) . ".\n\nThank you!";
+}
+
+// Pop-up shown to the owner right after ending a parking: the message, ready to send on WhatsApp.
+function checkout_popup(array $p): void { ?>
+  <dialog class="pop" data-pop aria-labelledby="pop-title">
+  <form method="dialog" class="pop-x"><button class="btn sm ghost" aria-label="Close">✕</button></form>
+  <section class="sent">
+    <div class="eyebrow"><?= ($p['plan'] ?? null) === 'monthly' ? 'Monthly parking ended' : 'Checked out' ?> · total time <?= h(words((int)$p['out_at'] - (int)$p['in_at'])) ?></div>
+    <h2 id="pop-title"><span class="plate"><?= h($p['plate']) ?></span> <?= h($p['name']) ?></h2>
+    <p class="muted">Send this message to <?= h(fmt_phone($p['phone'])) ?>?</p>
+    <div class="msg-preview"><?= h(checkout_message($p)) ?></div>
+    <div class="row-actions">
+      <a class="btn" href="<?= h(wa_url($p['phone'], checkout_message($p))) ?>" target="_blank" rel="noopener" data-close>Send on WhatsApp</a>
+      <form method="dialog"><button class="btn ghost">Don't send</button></form>
+    </div>
+  </section>
+  </dialog>
+<?php }
+
 function monthly_message(array $p, string $kind): string {
     global $config;
     $hi   = "Hi " . first_name($p) . ", ";

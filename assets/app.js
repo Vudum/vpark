@@ -47,7 +47,8 @@
 
   // Remove one-time bits (new=, msg=, ended=, ...) from the address, so reloading does not show them again.
   const url = new URL(location.href);
-  ["new", "msg", "id", "ended", "moved", "deleted"].forEach(k => url.searchParams.delete(k));
+  if (url.searchParams.has("msg")) url.searchParams.delete("id");
+  ["new", "msg", "ended", "moved", "deleted"].forEach(k => url.searchParams.delete(k));
   if (url.href !== location.href) history.replaceState(null, "", url);
 
   // Short confirmations fade away by themselves.

@@ -48,6 +48,8 @@ page_head($p['plate']); ?>
     <p class="note">Show this QR code when you pick up your vehicle.</p>
   <?php endif; ?>
 
+  <?php if (is_owner() && $out && isset($_GET['ended'])) checkout_popup($p); ?>
+
   <?php if (is_owner() && !$out): ?>
     <form method="post" action="index.php" onsubmit="return confirm('End parking for <?= h(addslashes($p['plate'])) ?>?')">
       <input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
