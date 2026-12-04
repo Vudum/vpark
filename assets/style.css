@@ -1,4 +1,4 @@
-/* VPark: parking-sign blue on deep navy, light theme follows the phone setting. */
+/* Sri Venkata Chaitanya Parking: parking-sign blue on deep navy, light theme follows the phone setting. */
 :root{
   --bg:#0b1220; --panel:#111a2e; --panel2:#16213a; --line:#24324f;
   --fg:#e7ecf6; --muted:#8a97b3; --accent:#3d8bff; --accent-ink:#fff;
@@ -25,9 +25,10 @@ a{color:inherit}
 .wrap.narrow{max-width:420px}
 .top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
 .top-right{display:flex;align-items:center;gap:12px}
-.brand{display:flex;align-items:center;gap:12px}
+.brand{display:flex;align-items:center;gap:12px;min-width:0}
 .sign{width:42px;height:42px;border-radius:10px;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font:700 24px var(--f-display);box-shadow:0 0 0 3px var(--glow)}
-.brand h1{font:700 22px var(--f-display);margin:0}
+.brand h1{font:700 22px/1.2 var(--f-display);margin:0;text-wrap:balance}
+@media (max-width:480px){.brand h1{font-size:18px}}
 .brand p,.muted{margin:0;color:var(--muted);font-size:13px}
 h2{font:600 17px var(--f-display);margin:0}
 .eyebrow{font:500 11px var(--f-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}

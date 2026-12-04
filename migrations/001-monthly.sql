@@ -1,4 +1,4 @@
--- Update an EXISTING VPark database for Daily / Monthly plans.
+-- Update an EXISTING Sri Venkata Chaitanya Parking database for Daily / Monthly plans.
 -- Run once: cPanel > phpMyAdmin > select the database > Import > choose this file.
 -- It only adds new empty columns. Existing vehicles and times are not changed;
 -- they show under "Not set" until you choose Daily or Monthly for each one.

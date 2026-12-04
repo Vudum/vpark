@@ -1,4 +1,4 @@
-# VPark
+# Sri Venkata Chaitanya Parking
 
 Simple parking tracker. PHP + MySQL, runs on cPanel hosting.
 

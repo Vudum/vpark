@@ -16,5 +16,5 @@ return [
 
     'timezone' => 'Asia/Kolkata',
     'base_url' => 'https://lvudum.com/vpark',
-    'lot_name' => 'VPark',
+    'lot_name' => 'Sri Venkata Chaitanya Parking',
 ];

@@ -8,9 +8,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && strlen($_POST['pass'] ?? '') >= 8) 
 ?>
 <!doctype html>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>VPark setup</title>
+<title>Sri Venkata Chaitanya Parking setup</title>
 <style>body{font:15px system-ui;max-width:560px;margin:40px auto;padding:0 16px}input,button{font:inherit;padding:8px}code{display:block;word-break:break-all;background:#eee;padding:10px;margin:10px 0}</style>
-<h1>VPark password setup</h1>
+<h1>Sri Venkata Chaitanya Parking password setup</h1>
 <form method="post">
   <p>Choose an owner password (at least 8 characters):</p>
   <input name="pass" type="password" minlength="8" required> <button>Make hash</button>
