@@ -1,405 +1,162 @@
 <?php
-// Owner dashboard: check in, Daily / Monthly / Not set tabs, search, end, monthly payments.
+// Public home page. The owner dashboard is dashboard.php.
 require __DIR__ . '/app.php';
-require_owner();
-require_monthly_columns();
 
-purge_old();
+// Edit these for the real business.
+$site = [
+    'phone'     => '+91 90000 00000',   // DEMO number: replace with the real one
+    'address'   => '13/6/600/A, 3rd Rd, Mallaiah Gunta Katta, Tata Nagar, Akkarampalle, Tirupati, Andhra Pradesh 517501',
+    'lat'       => '13.632042',
+    'lng'       => '79.423953',
+];
+$tel  = preg_replace('/[^\d+]/', '', $site['phone']);
+$wa   = 'https://wa.me/' . ltrim($tel, '+');
+$dir  = 'https://www.google.com/maps/dir/?api=1&destination=' . $site['lat'] . ',' . $site['lng'];
+$map  = 'https://maps.google.com/maps?q=' . $site['lat'] . ',' . $site['lng'] . '&z=16&output=embed';
+$name = $config['lot_name'];
+$css  = 'assets/home.css?v=' . filemtime(__DIR__ . '/assets/home.css');
+?>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title><?= h($name) ?> · Daily and monthly parking in Tirupati</title>
+<meta name="description" content="Safe car and bike (two-wheeler and four-wheeler) parking in the heart of Tirupati. Daily and monthly, open 24 hours, CCTV, car wash.">
+<meta name="theme-color" content="#fff8ee">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;700&display=swap">
+<link rel="stylesheet" href="<?= h($css) ?>">
+</head>
+<body>
 
-$err = '';
-$form = ['name' => '', 'cc' => (string)array_key_first(COUNTRIES), 'phone' => '', 'plate' => '', 'vtype' => '4-wheeler',
-         'plan' => '', 'due' => date('Y-m-d', add_month(today_ts()))];
+<header class="nav">
+  <a class="logo" href="#top"><span class="sign">P</span><span><?= h($name) ?></span></a>
+  <nav>
+    <a href="#plans">Plans</a>
+    <a href="#how">How it works</a>
+    <a href="#about">About</a>
+    <a href="#visit">Visit us</a>
+  </nav>
+  <a class="nav-call" href="tel:<?= h($tel) ?>" aria-label="Call <?= h($site['phone']) ?>"><svg viewBox="0 0 24 24"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg><span>Call</span></a>
+  <a class="owner" href="<?= is_owner() ? 'dashboard.php' : 'login.php' ?>"><?= is_owner() ? 'Dashboard' : 'Owner login' ?></a>
+</header>
 
-// Which tab a vehicle belongs on.
-function tab_of(?array $p): string {
-    $plan = $p['plan'] ?? null;
-    return isset(PLANS[(string)$plan]) ? $plan : 'unset';
-}
+<section class="hero" id="top">
+  <svg class="hills" viewBox="0 0 1440 400" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+    <path fill="#cfe6d4" d="M0,400 L0,190 Q120,130 240,160 Q360,100 480,140 Q600,80 720,110 Q840,70 960,130 Q1080,90 1200,140 Q1320,110 1440,160 L1440,400 Z"/>
+    <path fill="#a9d4b5" d="M0,400 L0,250 Q90,190 180,220 Q280,160 380,210 Q480,170 560,215 Q660,160 760,200 Q860,155 960,210 Q1060,170 1160,215 Q1270,175 1360,220 L1440,210 L1440,400 Z"/>
+    <path fill="#7fbf94" d="M0,400 L0,300 Q55,250 110,250 Q170,250 205,290 Q250,215 300,215 Q360,215 400,285 Q450,240 500,240 Q560,240 610,280 Q670,190 720,190 Q790,190 825,275 Q880,230 930,230 Q990,230 1030,270 Q1080,205 1130,205 Q1190,205 1230,280 Q1280,245 1330,245 Q1390,245 1440,290 L1440,400 Z"/>
+  </svg>
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    check_csrf();
-    $action = $_POST['action'] ?? '';
-
-    if ($action === 'checkin') {
-        $form['name']  = trim($_POST['name'] ?? '');
-        $cc            = (string)($_POST['cc'] ?? '');
-        $form['cc']    = $cc;
-        $phone         = preg_replace('/\D/', '', $_POST['phone'] ?? '');
-        if ($cc !== '' && strlen($phone) === strlen($cc) + 10 && strncmp($phone, $cc, strlen($cc)) === 0) $phone = substr($phone, strlen($cc));
-        if (strlen($phone) === 11 && $phone[0] === '0') $phone = substr($phone, 1);
-        $form['phone'] = $phone;
-        $form['plate'] = strtoupper(preg_replace('/\s+/', ' ', trim($_POST['plate'] ?? '')));
-        $form['vtype'] = $_POST['vtype'] ?? '';
-        $form['plan']  = $_POST['plan'] ?? '';
-        $form['due']   = $_POST['due'] ?? $form['due'];
-        $due_at        = $form['plan'] === 'monthly' ? date_to_ts($form['due']) : null;
-
-        if ($form['name'] === '' || mb_strlen($form['name']) > 100) {
-            $err = 'Enter the customer name.';
-        } elseif ($cc === '' || !array_key_exists($cc, COUNTRIES)) {
-            $err = 'Choose the country code.';
-        } elseif (!preg_match(COUNTRIES[$cc][1], $phone)) {
-            $err = 'Enter a 10-digit mobile number for ' . COUNTRIES[$cc][0] . '.';
-        } elseif ($form['plate'] === '' || strlen($form['plate']) > 20) {
-            $err = 'Enter the vehicle number, like TS 09 AB 1234.';
-        } elseif (!in_array($form['vtype'], VTYPES, true)) {
-            $err = 'Choose the vehicle type.';
-        } elseif ($form['plan'] !== '' && !isset(PLANS[$form['plan']])) {
-            $err = 'Choose Daily, Monthly, or leave the plan for later.';
-        } elseif ($form['plan'] === 'monthly' && $due_at === null) {
-            $err = 'Enter the first due date for the monthly plan.';
-        } else {
-            $id = bin2hex(random_bytes(12));
-            db()->prepare('INSERT INTO parkings (id, name, phone, plate, vtype, in_at, plan, due_at, pay_status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
-                ->execute([$id, $form['name'], $cc . $phone, $form['plate'], $form['vtype'], time(),
-                           $form['plan'] === '' ? null : $form['plan'],
-                           $due_at, $form['plan'] === 'monthly' ? 'upcoming' : null]);
-            $p = find_parking($id);
-            if ($p) send_sms($p);
-            header('Location: index.php?tab=' . tab_of($p) . '&new=' . $id);
-            exit;
-        }
-    } else {
-        // Every other action works on one existing vehicle.
-        $id = $_POST['id'] ?? '';
-        $p  = find_parking($id);
-        if (!$p) { header('Location: index.php'); exit; }
-
-        if ($action === 'end') {
-            db()->prepare('UPDATE parkings SET out_at = ? WHERE id = ? AND out_at IS NULL')->execute([time(), $id]);
-            $back = ($_POST['back'] ?? '') === 'ticket' ? 't.php?id=' . $id . '&ended=1' : 'index.php?tab=' . tab_of($p) . '&ended=' . $id;
-            header('Location: ' . $back);
-            exit;
-        }
-
-        if ($action === 'delete') {
-            // Delete hides it from every list now; purge_old() removes it for good KEEP_ENDED_DAYS after it left.
-            if ($p['out_at'] !== null) db()->prepare('UPDATE parkings SET pay_status = ? WHERE id = ? AND out_at IS NOT NULL')->execute([DELETED, $id]);
-            header('Location: index.php?' . http_build_query(['tab' => tab_of($p), 'f' => $_POST['f'] ?? 'out', 'deleted' => $p['plate']]));
-            exit;
-        }
-
-        if ($action === 'plan') {
-            $plan = $_POST['plan'] ?? '';
-            if ($plan !== '' && !isset(PLANS[$plan])) $plan = '';
-            if ($plan === 'monthly' && empty($p['due_at'])) {
-                // First time on monthly: due one month from today, status Upcoming. The owner can change the date.
-                db()->prepare('UPDATE parkings SET plan = ?, due_at = ?, pay_status = ? WHERE id = ?')
-                    ->execute(['monthly', add_month(today_ts()), 'upcoming', $id]);
-            } else {
-                db()->prepare('UPDATE parkings SET plan = ? WHERE id = ?')->execute([$plan === '' ? null : $plan, $id]);
-            }
-            header('Location: index.php?tab=' . ($plan === '' ? 'unset' : $plan) . '&moved=' . $id);
-            exit;
-        }
-
-        if ($p['plan'] === 'monthly') {
-            if ($action === 'notify') {
-                $kind = ($_POST['kind'] ?? '') === 'reminder' ? 'reminder' : 'due';
-                db()->prepare('UPDATE parkings SET pay_status = ? WHERE id = ?')
-                    ->execute([$kind === 'due' ? 'due_sent' : 'reminder_sent', $id]);
-                header('Location: index.php?tab=monthly&msg=' . $kind . '&id=' . $id);
-                exit;
-            }
-            if ($action === 'paid') {
-                $next = add_month((int)($p['due_at'] ?: today_ts()));
-                db()->prepare('UPDATE parkings SET pay_status = ?, due_at = ? WHERE id = ?')->execute(['paid', $next, $id]);
-                header('Location: index.php?tab=monthly&msg=paid&id=' . $id);
-                exit;
-            }
-            if ($action === 'due') {
-                $ts = date_to_ts($_POST['due'] ?? '');
-                if ($ts !== null) db()->prepare('UPDATE parkings SET due_at = ? WHERE id = ?')->execute([$ts, $id]);
-                header('Location: index.php?tab=monthly');
-                exit;
-            }
-        }
-        header('Location: index.php?tab=' . tab_of($p));
-        exit;
-    }
-}
-
-// A barcode scanner types the QR link into the search box: open that ticket directly.
-$q = trim($_GET['q'] ?? '');
-if (preg_match('/id=([a-f0-9]{24})/', $q, $m)) { header('Location: t.php?id=' . $m[1]); exit; }
-
-$tab = $_GET['tab'] ?? 'daily';
-if (!in_array($tab, ['daily', 'monthly', 'unset'], true)) $tab = 'daily';
-$f = $_GET['f'] ?? 'in';
-if (!in_array($f, ['in', 'out', 'all'], true)) $f = 'in';
-
-$where = [NOT_DELETED];
-$args  = [];
-if ($tab === 'unset') { $where[] = "(plan IS NULL OR plan = '')"; }
-else                  { $where[] = 'plan = ?'; $args[] = $tab; }
-if ($f === 'in')  $where[] = 'out_at IS NULL';
-if ($f === 'out') $where[] = 'out_at IS NOT NULL';
-if ($q !== '') {
-    $or = ["REPLACE(plate, ' ', '') LIKE ?", 'name LIKE ?'];
-    $args[] = '%' . addcslashes(str_replace(' ', '', strtoupper($q)), '%_\\') . '%';
-    $args[] = '%' . addcslashes($q, '%_\\') . '%';
-    $digits = preg_replace('/\D/', '', $q);
-    if (strlen($digits) >= 4) { $or[] = 'phone LIKE ?'; $args[] = '%' . $digits . '%'; }
-    $where[] = '(' . implode(' OR ', $or) . ')';
-}
-$order = ($tab === 'monthly' && $f === 'in') ? 'due_at ASC, in_at DESC' : 'in_at DESC';
-$st = db()->prepare('SELECT * FROM parkings WHERE ' . implode(' AND ', $where) . ' ORDER BY ' . $order . ' LIMIT 300');
-$st->execute($args);
-$rows = $st->fetchAll();
-
-// Counts of vehicles parked now, per tab.
-$counts = ['daily' => 0, 'monthly' => 0, 'unset' => 0];
-foreach (db()->query('SELECT plan, COUNT(*) AS n FROM parkings WHERE out_at IS NULL AND ' . NOT_DELETED . ' GROUP BY plan') as $c) {
-    $counts[isset(PLANS[(string)$c['plan']]) ? $c['plan'] : 'unset'] += (int)$c['n'];
-}
-$anyUnset  = (int)db()->query("SELECT COUNT(*) FROM parkings WHERE " . NOT_DELETED . " AND (plan IS NULL OR plan = '')")->fetchColumn();
-$parkedNow = array_sum($counts);
-
-$new   = isset($_GET['new'])   ? find_parking($_GET['new'])   : null;
-$ended = isset($_GET['ended']) ? find_parking($_GET['ended']) : null;
-$moved = isset($_GET['moved']) ? find_parking($_GET['moved']) : null;
-$deleted = isset($_GET['deleted']) ? (string)$_GET['deleted'] : '';
-$msgP  = isset($_GET['msg'])   ? find_parking($_GET['id'] ?? '') : null;
-$msgKind = in_array($_GET['msg'] ?? '', ['due', 'reminder', 'paid'], true) ? $_GET['msg'] : null;
-
-function url_with(array $set): string {
-    global $tab, $f, $q;
-    $p = array_merge(['tab' => $tab, 'f' => $f, 'q' => $q], $set);
-    if ($p['q'] === '') unset($p['q']);
-    return 'index.php?' . http_build_query($p);
-}
-function filter_link($key, $label) {
-    global $f;
-    return '<a class="chip" href="' . h(url_with(['f' => $key])) . '" aria-pressed="' . ($f === $key ? 'true' : 'false') . '">' . $label . '</a>';
-}
-function tab_link($key, $label, $n) {
-    global $tab;
-    return '<a class="tab" href="' . h(url_with(['tab' => $key, 'f' => 'in'])) . '"' . ($tab === $key ? ' aria-current="page"' : '') . '>'
-         . $label . '<span class="n">' . $n . '</span></a>';
-}
-// Small dropdown to move a vehicle between Daily / Monthly / Not set.
-function plan_form(array $r): string {
-    $o = '<option value=""' . (empty($r['plan']) ? ' selected' : '') . '>Plan: not set</option>';
-    foreach (PLANS as $k => $label) $o .= '<option value="' . $k . '"' . ($r['plan'] === $k ? ' selected' : '') . '>Plan: ' . $label . '</option>';
-    return '<form method="post" class="plan-form"><input type="hidden" name="csrf" value="' . h(csrf()) . '">'
-         . '<input type="hidden" name="action" value="plan"><input type="hidden" name="id" value="' . h($r['id']) . '">'
-         . '<select name="plan" class="mini" data-autosubmit aria-label="Plan for ' . h($r['plate']) . '">' . $o . '</select>'
-         . '<noscript><button class="btn sm ghost">Save</button></noscript></form>';
-}
-function delete_form(array $r): string {
-    global $f;
-    return action_form($r, 'delete', 'Delete', 'del', ['f' => $f], 'Delete ' . $r['plate'] . ' from the list? Its record is kept until it is removed for good ' . KEEP_ENDED_DAYS . ' days after it left.');
-}
-function action_form(array $r, string $action, string $label, string $cls = 'ghost', array $extra = [], string $confirm = ''): string {
-    $x = '';
-    foreach ($extra as $k => $v) $x .= '<input type="hidden" name="' . h($k) . '" value="' . h($v) . '">';
-    return '<form method="post"' . ($confirm ? ' onsubmit="return confirm(\'' . h(addslashes($confirm)) . '\')"' : '') . '>'
-         . '<input type="hidden" name="csrf" value="' . h(csrf()) . '"><input type="hidden" name="action" value="' . h($action) . '">'
-         . '<input type="hidden" name="id" value="' . h($r['id']) . '">' . $x
-         . '<button class="btn sm ' . $cls . '" type="submit">' . $label . '</button></form>';
-}
-
-page_head('Dashboard'); ?>
-<main class="wrap">
-  <header class="top">
-    <div class="brand"><div class="sign">P</div><div><h1><?= h($config['lot_name']) ?></h1><p>Owner dashboard</p></div></div>
-    <div class="top-right">
-      <div class="stat"><b><?= $parkedNow ?></b><span>Parked now</span></div>
-      <a class="btn ghost sm" href="logout.php">Log out</a>
-    </div>
-  </header>
-
-  <?php if ($new): ?>
-  <dialog class="pop" data-pop aria-labelledby="pop-title">
-  <form method="dialog" class="pop-x"><button class="btn sm ghost" aria-label="Close">✕</button></form>
-  <section class="sent">
-    <div class="sent-grid">
-      <div class="qr" data-qr="<?= h(ticket_url($new['id'])) ?>"></div>
-      <div class="sent-info">
-        <div class="eyebrow">Checked in<?= $new['plan'] ? ' · ' . h(PLANS[$new['plan']]) : '' ?></div>
-        <h2 id="pop-title"><span class="plate"><?= h($new['plate']) ?></span> <?= h($new['name']) ?></h2>
-        <p class="muted">Send the ticket link to <?= h(fmt_phone($new['phone'])) ?></p>
-        <div class="row-actions">
-          <a class="btn" href="<?= h(whatsapp_link($new)) ?>" target="_blank" rel="noopener" data-close>Send on WhatsApp</a>
-          <button class="btn ghost" type="button" data-copy="<?= h(ticket_url($new['id'])) ?>">Copy link</button>
-          <a class="btn ghost" href="t.php?id=<?= h($new['id']) ?>">Open ticket</a>
-          <form method="dialog"><button class="btn ghost">Close</button></form>
-        </div>
+  <div class="hero-inner">
+    <div class="hero-copy" id="plans">
+      <p class="live reveal"><span class="dot"></span> Open 24 hours · Heart of Tirupati</p>
+      <h1 class="reveal">2 and 4 wheeler parking, <em>daily and monthly.</em></h1>
+      <p class="lead reveal">Open-air, gated and CCTV-watched parking for bikes and cars in the heart of Tirupati. Open 24 hours, with a car wash on site.</p>
+      <ul class="highlights reveal">
+        <li><span class="hi shield"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg></span>Gated and secure</li>
+        <li><span class="hi cam"><svg viewBox="0 0 24 24"><path d="M3 7h11l3 3v4l-3 3H3z"/><path d="M17 11l4-2v6l-4-2"/><circle cx="8" cy="12" r="2"/></svg></span>CCTV cameras</li>
+        <li><span class="hi drop"><svg viewBox="0 0 24 24"><path d="M12 3s-6 6.5-6 11a6 6 0 0 0 12 0c0-4.5-6-11-6-11z"/></svg></span>Car wash</li>
+        <li><span class="hi wa"><svg viewBox="0 0 24 24"><path d="M4 20l1.3-4A8 8 0 1 1 8 18.7z"/><path d="M9 10.5c.5 1.6 2 3.1 3.5 3.5l1.2-1.1 1.8.8"/></svg></span>WhatsApp ticket</li>
+      </ul>
+      <p class="soon reveal">Prices coming soon</p>
+      <div class="cta reveal">
+        <a class="btn gold" href="<?= h($dir) ?>" target="_blank" rel="noopener">Get directions</a>
+        <a class="btn ghost" href="tel:<?= h($tel) ?>">Call <?= h($site['phone']) ?></a>
       </div>
     </div>
-  </section>
-  </dialog>
-  <?php endif; ?>
+    <figure class="hero-photo reveal">
+      <img src="assets/img/tirupati-gopuram-road.jpg" alt="Temple gopurams below the Tirumala hills in Tirupati" width="720" height="1056">
+      <div class="float f1"><span class="sign">P</span><span><b>Safe and secure</b><small>Cars · Bikes · 24 hours</small></span></div>
+      <div class="float f2"><small>Parking time</small><b data-demo-clock>01:12:34</b></div>
+    </figure>
+  </div>
+</section>
 
-  <?php if ($msgP && $msgKind && $msgP['plan'] === 'monthly'):
-      $titles = ['due' => 'Status: Due notice sent', 'reminder' => 'Status: Reminder sent', 'paid' => 'Payment saved · next due ' . fmt_date((int)$msgP['due_at'])];
-      $text = monthly_message($msgP, $msgKind); ?>
-  <dialog class="pop" data-pop aria-labelledby="pop-title">
-  <form method="dialog" class="pop-x"><button class="btn sm ghost" aria-label="Close">✕</button></form>
-  <section class="sent">
-    <div class="eyebrow"><span class="plate"><?= h($msgP['plate']) ?></span> <?= h($msgP['name']) ?></div>
-    <h2 id="pop-title"><?= h($titles[$msgKind]) ?></h2>
-    <p class="muted">Send this message to <?= h(fmt_phone($msgP['phone'])) ?>? The status is already updated, so you can skip it.</p>
-    <div class="msg-preview"><?= h($text) ?></div>
-    <div class="row-actions">
-      <a class="btn" href="<?= h(wa_url($msgP['phone'], $text)) ?>" target="_blank" rel="noopener" data-close>Send on WhatsApp</a>
-      <form method="dialog"><button class="btn ghost">Don't send</button></form>
+<main>
+  <section class="section" id="how">
+    <p class="kicker reveal">How it works</p>
+    <h2 class="reveal">No paper slips. Your ticket lives on your phone.</h2>
+    <div class="steps">
+      <div class="step reveal"><b>01</b><h3>Check in</h3><p>We send your ticket on WhatsApp in seconds.</p></div>
+      <div class="step reveal"><b>02</b><h3>Track live</h3><p>Open the link to watch your parking time.</p></div>
+      <div class="step reveal"><b>03</b><h3>Show the QR</h3><p>Scan at pickup and drive away. Done.</p></div>
     </div>
   </section>
-  </dialog>
-  <?php endif; ?>
 
-  <?php if ($ended && $ended['out_at']) checkout_popup($ended); ?>
-  <?php if ($moved): ?>
-  <div class="toast" role="status"><b><?= h($moved['plate']) ?></b> moved to <b><?= $moved['plan'] ? h(PLANS[$moved['plan']]) : 'Not set' ?></b><?= $moved['plan'] === 'monthly' ? ' · due ' . h(fmt_date((int)$moved['due_at'])) . '. Change it under More.' : '' ?></div>
-  <?php endif; ?>
-  <?php if ($deleted !== ''): ?>
-  <div class="toast" role="status"><b><?= h($deleted) ?></b> deleted</div>
-  <?php endif; ?>
-
-  <section class="panel">
-    <h2>Check in a vehicle</h2>
-    <?php if ($err): ?><div class="alert"><?= h($err) ?></div><?php endif; ?>
-    <form method="post" class="add" autocomplete="off">
-      <input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
-      <input type="hidden" name="action" value="checkin">
-      <div class="field"><label for="name">Customer name</label>
-        <input id="name" name="name" required maxlength="100" placeholder="e.g. Ravi Kumar" value="<?= h($form['name']) ?>"></div>
-      <div class="field"><label for="phone">Mobile number</label>
-        <div class="prefix"><select name="cc" aria-label="Country code">
-          <?php foreach (COUNTRIES as $code => [$label]): ?>
-            <option value="<?= h($code) ?>" <?= $form['cc'] === (string)$code ? 'selected' : '' ?>><?= h($label) ?></option>
-          <?php endforeach; ?>
-        </select><input id="phone" name="phone" required inputmode="numeric" placeholder="98765 43210" value="<?= h($form['phone']) ?>"></div></div>
-      <div class="field"><label for="plate">Vehicle number</label>
-        <input id="plate" name="plate" required maxlength="20" placeholder="e.g. TS 09 AB 1234" class="upper" value="<?= h($form['plate']) ?>"></div>
-      <div class="field"><span class="label">Vehicle type</span>
-        <div class="types">
-          <?php foreach (VTYPES as $i => $t): ?>
-            <input type="radio" name="vtype" id="vt<?= $i ?>" value="<?= $t ?>" <?= $form['vtype'] === $t ? 'checked' : '' ?>>
-            <label for="vt<?= $i ?>"><?= $t ?></label>
-          <?php endforeach; ?>
-        </div></div>
-      <div class="field"><label for="plan">Plan</label>
-        <select id="plan" name="plan">
-          <option value="" <?= $form['plan'] === '' ? 'selected' : '' ?>>Choose later</option>
-          <?php foreach (PLANS as $k => $label): ?>
-            <option value="<?= $k ?>" <?= $form['plan'] === $k ? 'selected' : '' ?>><?= $label ?></option>
-          <?php endforeach; ?>
-        </select></div>
-      <div class="field" id="due-field"><label for="due">First due date (monthly)</label>
-        <input id="due" name="due" type="date" value="<?= h($form['due']) ?>"></div>
-      <div class="span2"><button class="btn" type="submit">Check in</button></div>
-    </form>
-  </section>
-
-  <section class="panel">
-    <nav class="tabs" aria-label="Plan">
-      <?= tab_link('daily', 'Daily', $counts['daily']) ?>
-      <?= tab_link('monthly', 'Monthly', $counts['monthly']) ?>
-      <?php if ($anyUnset > 0 || $tab === 'unset'): ?><?= tab_link('unset', 'Not set', $counts['unset']) ?><?php endif; ?>
-    </nav>
-
-    <?php if ($tab !== 'unset' && $counts['unset'] > 0): ?>
-      <p class="hint warn"><?= $counts['unset'] ?> parked vehicle<?= $counts['unset'] == 1 ? ' has' : 's have' ?> no plan yet. <a href="<?= h(url_with(['tab' => 'unset', 'f' => 'in'])) ?>">Open Not set</a> to choose Daily or Monthly.</p>
-    <?php elseif ($tab === 'unset'): ?>
-      <p class="hint">Pick Daily or Monthly for each vehicle. It moves to that tab straight away.</p>
-    <?php endif; ?>
-
-    <div class="ph">
-      <div class="filters">
-        <?= filter_link('in', $tab === 'monthly' ? 'Active' : 'Checked in') ?>
-        <?= filter_link('out', $tab === 'monthly' ? 'Ended' : 'Checked out') ?>
-        <?= filter_link('all', 'All') ?>
+  <section class="section about" id="about">
+    <div class="about-copy">
+      <p class="kicker reveal">About us</p>
+      <h2 class="reveal">A calm place to leave your vehicle in the city of the Seven Hills.</h2>
+      <p class="body reveal">We are a family-run parking and car wash in Tata Nagar, Akkarampalle, right in the city. Pilgrims, families and locals park with us because it is safe, watched by CCTV round the clock, the open-air lot is secured with a gate, and every vehicle gets a digital ticket.</p>
+      <div class="chips reveal">
+        <span>2 and 4 wheelers</span><span>Daily and monthly</span><span>CCTV · 24 hours</span><span>Open-air, gated</span><span>Car wash</span>
       </div>
     </div>
-    <form class="search" method="get">
-      <input type="hidden" name="tab" value="<?= h($tab) ?>">
-      <input type="hidden" name="f" value="<?= h($f) ?>">
-      <input name="q" value="<?= h($q) ?>" placeholder="Search plate, name or mobile">
-      <button class="btn ghost" type="submit">Search</button>
-    </form>
-    <?php if ($f !== 'in'): ?>
-    <p class="hint"><?= $tab === 'monthly' ? 'Ended' : 'Checked-out' ?> vehicles are removed for good <?= KEEP_ENDED_DAYS ?> days after they leave. Delete takes one off this list now.</p>
-    <?php endif; ?>
-    <?php if ($tab !== 'monthly'): ?>
-    <p class="hint">To check out by QR: scan the customer's code with your phone camera while logged in, then press End on the ticket.</p>
-    <?php endif; ?>
+    <figure class="about-photo reveal">
+      <img src="assets/img/tirupati-hills-golden.jpg" alt="Tirumala hills in golden light above temple gopurams" width="512" height="640" loading="lazy">
+      <figcaption>Photo: Avinash Mukkamala</figcaption>
+    </figure>
+  </section>
 
-    <div class="list">
-      <?php if (!$rows): ?>
-        <div class="empty"><?= $q !== '' ? 'No vehicles match this search.' : ($tab === 'monthly' ? 'No monthly vehicles here. Choose Monthly when you check one in, or change the plan on an existing vehicle.' : 'No vehicles here.') ?></div>
-      <?php endif; ?>
-
-      <?php foreach ($rows as $r): $out = $r['out_at'] !== null; ?>
-        <?php if ($tab === 'monthly'):
-            $ps = pay_shown($r);
-            [$dueWords, $dueCls] = $r['due_at'] ? due_text((int)$r['due_at']) : ['', 'ok']; ?>
-        <div class="row monthly">
-          <span class="plate"><?= h($r['plate']) ?></span>
-          <a class="who" href="t.php?id=<?= h($r['id']) ?>"><b><?= h($r['name']) ?></b>
-            <span><?= h($r['vtype']) ?> · <?= h(fmt_phone($r['phone'])) ?> · since <?= h(fmt_date((int)$r['in_at'])) ?></span></a>
-          <div class="due">
-            <?php if ($out): ?>
-              <b>Ended</b><small><?= h(fmt_date((int)$r['out_at'])) ?></small>
-            <?php elseif ($r['due_at']): ?>
-              <b><?= h(fmt_date((int)$r['due_at'])) ?></b><small class="<?= $ps === 'paid' ? 'ok' : $dueCls ?>">Due <?= h($dueWords) ?></small>
-            <?php endif; ?>
-          </div>
-          <div class="act">
-            <?php if ($out): ?>
-              <span class="pill out">Ended</span>
-              <?= delete_form($r) ?>
-            <?php else: ?>
-              <span class="pill pay-<?= $ps ?>"><span><?= h(PAY_SHOWN[$ps]) ?></span></span>
-              <?php if (in_array($ps, ['upcoming', 'paid', 'due_soon'], true)): ?>
-                <?= action_form($r, 'notify', 'Send due notice', 'ghost', ['kind' => 'due']) ?>
-              <?php else: ?>
-                <?= action_form($r, 'notify', 'Send reminder', 'ghost', ['kind' => 'reminder']) ?>
-              <?php endif; ?>
-              <?= action_form($r, 'paid', 'Mark paid', 'ghost', [], 'Mark ' . $r['plate'] . ' as paid? The next due date becomes ' . fmt_date(add_month((int)($r['due_at'] ?: today_ts()))) . '.') ?>
-            <?php endif; ?>
-            <details class="more">
-              <summary>More</summary>
-              <div class="more-body">
-                <?php if (!$out): ?>
-                <form method="post" class="inline">
-                  <input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
-                  <input type="hidden" name="action" value="due">
-                  <input type="hidden" name="id" value="<?= h($r['id']) ?>">
-                  <label for="due-<?= h($r['id']) ?>">Due date</label>
-                  <input id="due-<?= h($r['id']) ?>" name="due" type="date" class="mini" value="<?= $r['due_at'] ? date('Y-m-d', (int)$r['due_at']) : '' ?>">
-                  <button class="btn sm ghost" type="submit">Save</button>
-                </form>
-                <?php endif; ?>
-                <?= plan_form($r) ?>
-                <?php if (!$out): ?><?= action_form($r, 'end', 'End parking', 'end', [], 'End parking for ' . $r['plate'] . '?') ?><?php endif; ?>
-              </div>
-            </details>
-          </div>
+  <section class="section" id="visit">
+    <div class="visit reveal">
+      <div class="visit-copy">
+        <p class="kicker">Visit us</p>
+        <h2>Close to everything.</h2>
+        <p class="addr"><?= h($site['address']) ?></p>
+        <a class="big-phone" href="tel:<?= h($tel) ?>"><?= h($site['phone']) ?></a>
+        <p class="demo">Demo number for preview</p>
+        <div class="cta">
+          <a class="btn white" href="tel:<?= h($tel) ?>">Call now</a>
+          <a class="btn line" href="<?= h($wa) ?>" target="_blank" rel="noopener">WhatsApp</a>
+          <a class="btn line" href="<?= h($dir) ?>" target="_blank" rel="noopener">Directions</a>
         </div>
-
-        <?php else: ?>
-        <div class="row">
-          <span class="plate"><?= h($r['plate']) ?></span>
-          <a class="who" href="t.php?id=<?= h($r['id']) ?>"><b><?= h($r['name']) ?></b>
-            <span><?= h($r['vtype']) ?> · <?= h(fmt_phone($r['phone'])) ?> · in <?= h(fmt_time((int)$r['in_at'])) ?></span></a>
-          <div class="t"><span class="timer" data-in="<?= (int)$r['in_at'] ?>" data-out="<?= $out ? (int)$r['out_at'] : '' ?>"></span>
-            <small><?= $out ? 'Total time' : 'Parked for' ?></small></div>
-          <div class="act">
-            <?= plan_form($r) ?>
-            <?php if ($out): ?>
-              <span class="pill out">Checked out</span>
-              <?= delete_form($r) ?>
-            <?php else: ?>
-              <span class="pill in">Checked in</span>
-              <?= action_form($r, 'end', 'End', 'end', [], 'End parking for ' . $r['plate'] . '?') ?>
-            <?php endif; ?>
-          </div>
-        </div>
-        <?php endif; ?>
-      <?php endforeach; ?>
+      </div>
+      <div class="map">
+        <iframe src="<?= h($map) ?>" title="Map to <?= h($name) ?>" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
+      </div>
     </div>
   </section>
 </main>
-<?php page_foot();
+
+<footer class="foot">
+  <span>© <?= date('Y') ?> <?= h($name) ?> · Tirupati</span>
+  <a href="<?= is_owner() ? 'dashboard.php' : 'login.php' ?>">Owner <?= is_owner() ? 'dashboard' : 'login' ?></a>
+</footer>
+
+<script>
+// Fade sections in as they scroll into view.
+(() => {
+  const els = document.querySelectorAll(".reveal");
+  if (!("IntersectionObserver" in window) || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    els.forEach(e => e.classList.add("in")); return;
+  }
+  const io = new IntersectionObserver(es => es.forEach(e => {
+    if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); }
+  }), { threshold: .12 });
+  els.forEach(e => io.observe(e));
+})();
+// The sample ticket's timer ticks like the real one.
+(() => {
+  const els = document.querySelectorAll("[data-demo-clock]"); if (!els.length) return;
+  const start = Date.now() - (1 * 3600 + 12 * 60 + 34) * 1000, p = n => String(n).padStart(2, "0");
+  setInterval(() => { const s = Math.floor((Date.now() - start) / 1000);
+    els.forEach(el => el.textContent = p(Math.floor(s / 3600)) + ":" + p(Math.floor(s / 60) % 60) + ":" + p(s % 60)); }, 1000);
+})();
+// Light up the menu link for the section on screen.
+(() => {
+  const links = [...document.querySelectorAll(".nav nav a")];
+  const secs = links.map(a => document.querySelector(a.getAttribute("href"))).filter(Boolean);
+  const f = () => { let cur = secs[0];
+    secs.forEach(sec => { if (sec.getBoundingClientRect().top < innerHeight * .4) cur = sec; });
+    links.forEach(a => a.classList.toggle("on", a.getAttribute("href") === "#" + cur.id)); };
+  addEventListener("scroll", f, { passive: true }); f();
+})();
+// Solid nav once you scroll past the top.
+(() => { const n = document.querySelector(".nav"), f = () => n.classList.toggle("solid", scrollY > 40);
+  addEventListener("scroll", f, { passive: true }); f(); })();
+</script>
+</body>
+</html>

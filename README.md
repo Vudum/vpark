@@ -42,7 +42,7 @@ If you deploy the code before step 2, the dashboard shows a message asking you t
 1. On your Mac: commit and push to GitHub.
 2. cPanel > Terminal:
    ```
-   cd ~/public_html/vpark && git pull && find . -path ./.git -prune -o -type d -exec chmod 755 {} \; -o -type f -exec chmod 644 {} \; && php -l app.php && php -l index.php
+   cd ~/public_html/vpark && git pull && find . -path ./.git -prune -o -type d -exec chmod 755 {} \; -o -type f -exec chmod 644 {} \; && php -l app.php && php -l dashboard.php && php -l index.php
    ```
    This gets the new code, fixes permissions again (or pages show 404), and should print "No syntax errors detected" twice.
 3. If the change came with a file in `migrations/`, import it once in phpMyAdmin.
@@ -64,11 +64,15 @@ The server's `config.php` is not in Git, so `git pull` never touches it.
 
 | File | What it does |
 |---|---|
-| `index.php` | Owner dashboard: check in, list, search, end |
+| `index.php` | Public home page |
+| `dashboard.php` | Owner dashboard: check in, list, search, end |
 | `t.php` | Ticket page for the customer (owner also sees End) |
 | `login.php`, `logout.php` | Owner login |
 | `app.php` | Database, helpers, WhatsApp message |
-| `assets/` | Styles and timer script |
+| `assets/` | Styles and timer script (`home.css` is the home page) |
+| `assets/img/` | Home page photos. Replace these files to change the pictures |
+
+The home page phone number is on line 7 of `index.php` (a demo number for now).
 | `schema.sql` | Database table (new installs) |
 | `migrations/001-monthly.sql` | One-time update: monthly plans |
 

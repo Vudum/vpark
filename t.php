@@ -15,7 +15,7 @@ $out = $p['out_at'] !== null;
 $monthly = ($p['plan'] ?? null) === 'monthly';
 page_head($p['plate']); ?>
 <main class="wrap narrow">
-  <?php if (is_owner()): ?><a class="back" href="index.php">← Dashboard</a><?php endif; ?>
+  <?php if (is_owner()): ?><a class="back" href="dashboard.php">← Dashboard</a><?php endif; ?>
   <div class="ticket">
     <div class="tk-top">
       <div class="sign">P</div>
@@ -51,7 +51,7 @@ page_head($p['plate']); ?>
   <?php if (is_owner() && $out && isset($_GET['ended'])) checkout_popup($p); ?>
 
   <?php if (is_owner() && !$out): ?>
-    <form method="post" action="index.php" onsubmit="return confirm('End parking for <?= h(addslashes($p['plate'])) ?>?')">
+    <form method="post" action="dashboard.php" onsubmit="return confirm('End parking for <?= h(addslashes($p['plate'])) ?>?')">
       <input type="hidden" name="csrf" value="<?= h(csrf()) ?>">
       <input type="hidden" name="action" value="end">
       <input type="hidden" name="id" value="<?= h($p['id']) ?>">
