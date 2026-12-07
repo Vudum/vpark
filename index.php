@@ -96,6 +96,20 @@ $css  = 'assets/home.css?v=' . filemtime(__DIR__ . '/assets/home.css');
     </div>
     <figure class="about-photo reveal">
       <img src="assets/img/tirupati-hills-golden.jpg" alt="Tirumala hills in golden light above temple gopurams" width="512" height="640" loading="lazy">
+      <a class="mini-ticket" href="<?= h($wa) ?>" target="_blank" rel="noopener" aria-label="Sample parking ticket. Scan or tap to chat with us on WhatsApp">
+        <span class="mt-top">
+          <span class="mt-sign">P</span>
+          <span class="mt-lbl">Parking time</span>
+          <b class="mt-clock" data-demo-clock data-days>0d 01:12:34</b>
+          <span class="mt-units"><span>DAYS</span><span>HRS : MIN : SEC</span></span>
+          <span class="mt-pill"><span class="dot"></span>Checked in</span>
+        </span>
+        <span class="mt-tear"></span>
+        <span class="qr-box" data-qr="<?= h($wa) ?>"></span>
+        <span class="mt-row"><span>Vehicle</span><span class="mt-plate">AP 03 AB 1234</span></span>
+        <span class="mt-row"><span>Parked at</span><b data-parked>Today</b></span>
+        <span class="mt-foot">Ravi · 4-wheeler</span>
+      </a>
       <figcaption>Photo: Avinash Mukkamala</figcaption>
     </figure>
   </section>
@@ -125,7 +139,13 @@ $css  = 'assets/home.css?v=' . filemtime(__DIR__ . '/assets/home.css');
   <a href="<?= is_owner() ? 'dashboard.php' : 'login.php' ?>">Owner <?= is_owner() ? 'dashboard' : 'login' ?></a>
 </footer>
 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
+// WhatsApp QR code on the About photo.
+document.querySelectorAll("[data-qr]").forEach(el => {
+  try { new QRCode(el, { text: el.dataset.qr, width: 180, height: 180, colorDark: "#000", correctLevel: QRCode.CorrectLevel.M }); }
+  catch (e) { el.closest(".mini-ticket").hidden = true; }
+});
 // Fade sections in as they scroll into view.
 (() => {
   const els = document.querySelectorAll(".reveal");
@@ -137,12 +157,20 @@ $css  = 'assets/home.css?v=' . filemtime(__DIR__ . '/assets/home.css');
   }), { threshold: .12 });
   els.forEach(e => io.observe(e));
 })();
-// The sample ticket's timer ticks like the real one.
+// The sample tickets tick like the real one.
 (() => {
   const els = document.querySelectorAll("[data-demo-clock]"); if (!els.length) return;
   const start = Date.now() - (1 * 3600 + 12 * 60 + 34) * 1000, p = n => String(n).padStart(2, "0");
-  setInterval(() => { const s = Math.floor((Date.now() - start) / 1000);
-    els.forEach(el => el.textContent = p(Math.floor(s / 3600)) + ":" + p(Math.floor(s / 60) % 60) + ":" + p(s % 60)); }, 1000);
+  const d = new Date(start), M = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"], h = d.getHours() % 12 || 12;
+  document.querySelectorAll("[data-parked]").forEach(el => el.textContent =
+    p(d.getDate()) + " " + M[d.getMonth()] + " " + d.getFullYear() + ", " + p(h) + ":" + p(d.getMinutes()) + (d.getHours() < 12 ? " AM" : " PM"));
+  const tick = () => {
+    const s = Math.floor((Date.now() - start) / 1000), ms = p(Math.floor(s / 60) % 60) + ":" + p(s % 60);
+    els.forEach(el => el.textContent = "days" in el.dataset
+      ? Math.floor(s / 86400) + "d " + p(Math.floor(s / 3600) % 24) + ":" + ms
+      : p(Math.floor(s / 3600)) + ":" + ms);
+  };
+  tick(); setInterval(tick, 1000);
 })();
 // Light up the menu link for the section on screen.
 (() => {

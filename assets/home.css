@@ -85,7 +85,29 @@ h2{margin:0 0 32px;font:700 clamp(30px,4.2vw,50px)/1.06 var(--f-display);letter-
 .chips{display:flex;flex-wrap:wrap;gap:10px}
 .chips span{padding:10px 16px;border-radius:999px;background:#fff;border:1px solid var(--line);font-size:14px;font-weight:500}
 .about-photo{margin:0;justify-self:center;max-width:400px}
-.about-photo img{height:auto;border-radius:28px;border:6px solid #fff;box-shadow:var(--shadow);transform:rotate(2deg)}
+.about-photo > img{height:auto;border-radius:28px;border:6px solid #fff;box-shadow:var(--shadow);transform:rotate(2deg)}
+.about-photo{position:relative}
+.mini-ticket{position:absolute;right:22px;bottom:34px;width:148px;scale:.8;transform-origin:100% 100%;animation:bobt 6s ease-in-out infinite;animation-delay:-1.5s;display:flex;flex-direction:column;align-items:center;
+  padding:10px 10px 8px;border-radius:14px;background:#fff;border:1px solid #d6deec;color:#0f1a2e;
+  box-shadow:0 18px 40px -14px rgba(20,33,61,.6);transition:scale .25s}
+.mini-ticket:hover{scale:.88}
+@keyframes bobt{50%{translate:0 -8px}}
+.mt-top{display:flex;flex-direction:column;align-items:center;gap:2px;width:100%}
+.mt-sign{width:22px;height:22px;border-radius:6px;background:#2f6fe0;color:#fff;display:grid;place-items:center;font:700 13px var(--f-display);
+  box-shadow:0 0 0 2px rgba(47,111,224,.15)}
+.mt-lbl{margin-top:3px;font:500 6.5px var(--f-mono);letter-spacing:.14em;text-transform:uppercase;color:#5a6886}
+.mt-clock{font:700 17px/1.1 var(--f-mono);font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.mt-units{display:flex;gap:10px;font:600 5.5px var(--f-mono);letter-spacing:.12em;color:#5a6886}
+.mt-pill{display:inline-flex;align-items:center;gap:4px;margin-top:4px;padding:2px 7px;border-radius:999px;border:1px solid #0a9b6c;
+  font:700 6.5px var(--f-body);letter-spacing:.06em;text-transform:uppercase;color:#0a9b6c}
+.mt-pill .dot{width:4px;height:4px;background:#0a9b6c;box-shadow:none;animation:none}
+.mt-tear{width:100%;margin:7px 0;border-top:1px dashed #c9d4e6}
+.qr-box{display:block;width:70px;height:70px}
+.qr-box img,.qr-box canvas{display:block;width:70px;height:70px;image-rendering:pixelated}
+.mt-row{display:flex;justify-content:space-between;align-items:center;width:100%;margin-top:5px;font-size:7px;color:#5a6886}
+.mt-row b{font-size:7px;color:#0f1a2e}
+.mt-plate{font:700 7px var(--f-mono);color:#3a4766;background:#f4f1e4;border:1.5px solid #121826;border-radius:4px;padding:1px 4px}
+.mt-foot{margin-top:5px;font:500 6.5px var(--f-mono);color:#5a6886}
 .about-photo figcaption{margin-top:12px;text-align:right;font-size:12px;color:var(--muted)}
 
 
@@ -158,6 +180,7 @@ h2{margin:0 0 32px;font:700 clamp(30px,4.2vw,50px)/1.06 var(--f-display);letter-
   .map{border-left:0;border-top:6px solid rgba(255,255,255,.6)}
   .section{padding-top:64px}
   .hero-photo{display:none}
+  .mini-ticket{display:none}
   .hills{display:none}
   .hero{background:linear-gradient(180deg,rgba(255,248,238,.94) 0%,rgba(255,248,238,.86) 62%,rgba(255,248,238,.2) 100%),
     url(img/tirupati-gopuram-road.jpg) 50% 35%/cover no-repeat}
