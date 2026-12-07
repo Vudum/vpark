@@ -4,7 +4,7 @@ require __DIR__ . '/app.php';
 
 // Edit these for the real business.
 $site = [
-    'phone'     => '+91 90000 00000',   // DEMO number: replace with the real one
+    'phone'     => '+91 99161 31447',
     'address'   => '13/6/600/A, 3rd Rd, Mallaiah Gunta Katta, Tata Nagar, Akkarampalle, Tirupati, Andhra Pradesh 517501',
     'lat'       => '13.632042',
     'lng'       => '79.423953',
@@ -107,7 +107,6 @@ $css  = 'assets/home.css?v=' . filemtime(__DIR__ . '/assets/home.css');
         <h2>Close to everything.</h2>
         <p class="addr"><?= h($site['address']) ?></p>
         <a class="big-phone" href="tel:<?= h($tel) ?>"><?= h($site['phone']) ?></a>
-        <p class="demo">Demo number for preview</p>
         <div class="cta">
           <a class="btn white" href="tel:<?= h($tel) ?>">Call now</a>
           <a class="btn line" href="<?= h($wa) ?>" target="_blank" rel="noopener">WhatsApp</a>

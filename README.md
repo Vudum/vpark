@@ -72,7 +72,7 @@ The server's `config.php` is not in Git, so `git pull` never touches it.
 | `assets/` | Styles and timer script (`home.css` is the home page) |
 | `assets/img/` | Home page photos. Replace these files to change the pictures |
 
-The home page phone number is on line 7 of `index.php` (a demo number for now).
+The home page phone number is on line 7 of `index.php`.
 | `schema.sql` | Database table (new installs) |
 | `migrations/001-monthly.sql` | One-time update: monthly plans |
 
